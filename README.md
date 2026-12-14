@@ -44,7 +44,7 @@ Mapping B2B hiring companies onto Salesforce's standard `Account` object provide
 Day 2 — Build custom recruitment objects and job opening tracking for TalentBridge.
 
 ### LinkedIn Proof
-- [View Day 1 LinkedIn Post](<PASTE_YOUR_LINKEDIN_POST_URL_HERE>)
+- [View Day 1 LinkedIn Post](https://lnkd.in/p/dTCeZr_T)
 
 **Day 1 Challenge Completed.**
 
