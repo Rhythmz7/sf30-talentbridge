@@ -11,11 +11,9 @@
 
 ## Business Context & Objective
 
-TalentBridge connects IT talent with hiring client companies. Previously, client accounts, job openings, candidate pipelines, and interview feedback were tracked across disconnected spreadsheets—causing duplicate entries, delayed follow-ups, and zero pipeline visibility.
-
-Over this **30-day build**, this repository documents the complete transformation into a structured Salesforce application covering:
+TalentBridge connects IT talent with hiring client companies. Over this **30-day build**, this repository documents the complete transformation from disconnected spreadsheets into a structured Salesforce application covering:
 - **Core Data Model:** Mapping hiring clients (`Account`) alongside custom recruitment objects (`Job_Opening__c`, `Candidate__c`, `Application__c`).
-- **Process Automation & Security:** Validation rules, Flows, approval workflows, and role-based access controls.
+- **Process Automation & Security:** Validation rules, Flows, approval processes, and role-based access controls.
 - **Analytics & Custom Code (Week 4+):** Recruiter dashboards, Apex Triggers, asynchronous processing, and Lightning Web Components (LWC).
 
 ---
@@ -38,24 +36,34 @@ Over this **30-day build**, this repository documents the complete transformatio
 
 | Day | Module / Milestone | Focus Area | Status |
 | :---: | :--- | :--- | :---: |
-| **01** | **Meet Your Client: TalentBridge** | Org Provisioning, Locale/IST Setup, Standard `Account` Seed Data & Storage Audit | Completed |
-| **02** | **Job Openings** | Custom Object Design & Recruitment Schema | Upcoming |
-
-*(Updated daily with configuration notes, architecture decisions, and Week 4+ Apex/LWC source code.)*
+| **01** | **Meet Your Client: TalentBridge** | Org Provisioning, IST Locale Setup, Standard `Account` Seed Data & Storage Audit | Completed |
+| **02** | **Job Openings** | Custom Object Design (`Job_Opening__c`) & Recruitment Schema | Upcoming |
 
 ---
 
 ## Daily Engineering Log
 
-### Day 01 — Meet Your Client: TalentBridge
-- **What I Built & Configured:**
-  - Provisioned a dedicated Salesforce Developer Edition org (`TALENTBRIDGE`) and configured user locale and time zone to `(GMT+05:30) India Standard Time (Asia/Kolkata)`.
-  - Audited org metadata via **Company Information** and inspected the standard `Account` object schema in **Object Manager**.
-  - Created TalentBridge's first two B2B hiring client records in the **Sales** workspace: **Nimbus Software** and **Orbit Fintech** (complete with contact numbers and websites).
-- **Key Takeaway:**
-  - Leveraging standard objects (`Account`) for client companies before introducing custom recruitment objects preserves native Salesforce relationships, reporting, and activity tracking.
-- **Bonus Challenge — Storage Governance (`Setup → Storage Usage`):**
-  - Verified baseline limits of **5.0 MB Data Storage** and **20.0 MB File Storage**. For a staffing agency, proactive storage governance is critical because candidate records, job requisitions, and application logs consume Data Storage (~2 KB per record), while uploaded resumes/CVs rapidly consume File Storage.
+## Day 1/30 — Meet Your Client: TalentBridge
+
+### Tasks Completed
+- Provisioned a dedicated Salesforce Developer Edition org (`TALENTBRIDGE`).
+- Configured user locale and time zone to `(GMT+05:30) India Standard Time (Asia/Kolkata)`.
+- Explored the **Sales** application, **Company Information** (verified `Developer Edition`), and the standard `Account` object in **Object Manager**.
+- Created TalentBridge's first two client `Account` records (with phone numbers and websites):
+  - **Nimbus Software**
+  - **Orbit Fintech**
+- Audited baseline data and file storage limits in **Setup → Storage Usage**.
+
+### What I Learned
+Standard `Account` objects map directly to B2B hiring client companies in a recruitment CRM, preserving native Salesforce relationships, activity timelines, and reporting before introducing custom objects.
+
+### Bonus Challenge
+Checked **Setup → Storage Usage** (`5.0 MB` Data Storage / `20.0 MB` File Storage). Monitoring storage is critical for a staffing agency because candidate profiles, job openings, and applications consume Data Storage, while uploaded resumes/CVs rapidly consume File Storage.
+
+### Next
+Day 2 — Create custom `Job_Opening__c` object and build the job requisition schema for TalentBridge.
+
+**Day 1 Challenge Completed.**
 
 ---
 
