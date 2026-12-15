@@ -2,7 +2,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-Salesforce-00A1E0?style=flat-square&logo=salesforce&logoColor=white)
 ![Edition](https://img.shields.io/badge/Org-Developer%20Edition-1798C1?style=flat-square)
-![Progress](https://img.shields.io/badge/Progress-Day%201%2F30-2EA44F?style=flat-square)
+![Progress](https://img.shields.io/badge/Progress-Day%202%2F30-2EA44F?style=flat-square)
 ![Challenge](https://img.shields.io/badge/Challenge-PermiesIntelli%20SF30-0B5CAB?style=flat-square)
 
 30-day hands-on Salesforce recruitment application build for **TalentBridge**, a Hyderabad-based IT staffing agency transitioning from spreadsheet tracking to a structured Salesforce CRM.
@@ -22,7 +22,7 @@
 ### Objective
 Provision a dedicated Salesforce Developer Edition org and configure its baseline settings, client records, and storage governance for TalentBridge.
 
-### Tasks Completed
+### What I Built
 - **Org Provisioning & User Setup:** Signed up for a free Salesforce Developer Edition org under **TALENTBRIDGE**, customized the System Administrator username (`prathamz.talentbridge@sf30.dev`), and set locale/time zone to `(GMT+05:30) India Standard Time (Asia/Kolkata)` (selecting Kolkata over Colombo).
 - **Workspace & Schema Exploration:** Navigated to the **Sales** app via App Launcher, verified org metadata in **Setup → Company Information**, and inspected the standard `Account` object in **Object Manager**.
 - **Client Seed Data:** Created TalentBridge's first two hiring client companies as `Account` records:
@@ -32,20 +32,55 @@ Provision a dedicated Salesforce Developer Edition org and configure its baselin
 | **Nimbus Software** | `+91 40 4852 1100` | `https://www.nimbussoftware.com` |
 | **Orbit Fintech** | `+91 40 4852 2200` | `https://www.orbitfintech.com` |
 
-### What I Learned
-Mapping B2B hiring companies onto Salesforce's standard `Account` object provides native contact tracking, activity timelines, and reporting out of the box—creating a clean relational base before introducing custom recruitment objects.
-
 ### Bonus Challenge — Storage Governance
 - **Menu Path:** `Setup → Quick Find → Storage Usage`
 - **Limits Verified:** `5.0 MB` Data Storage (`1%` / `68 KB` used) and `20.0 MB` File Storage (`0%` / `0 B` used).
 - **Business Impact:** A recruitment agency manages high volumes of structured records (candidates, job openings, applications) that consume Data Storage alongside unstructured resume/CV attachments that consume File Storage—making proactive storage tracking essential.
 
+### What I Learned
+Mapping B2B hiring companies onto Salesforce's standard `Account` object provides native contact tracking, activity timelines, and reporting out of the box—creating a clean relational base before introducing custom recruitment objects.
+
 ### Next
-Day 2 — Build custom recruitment objects and job opening tracking for TalentBridge.
+Ready for Day 2 🚀
 
 ### LinkedIn Proof
 - [View Day 1 LinkedIn Post](https://lnkd.in/p/dTCeZr_T)
 
-**Day 1 Challenge Completed.**
+**Day 1/30 Challenge Completed.**
 
 ---
+
+## Day 2/30 — Job Openings (Custom Object & Data Modeling)
+
+### Objective
+Replace scattered email tracking by building a centralized custom `Job Opening` object in Salesforce to capture role titles, hiring clients, minimum experience requirements, and opening statuses.
+
+### What I Built
+- **Custom Object:** `Job Opening` (`Job_Opening__c`) with `Job Title` (`Text`) as the Record Name, custom tab, and **Reports**, **Activities**, and **Search** enabled.
+- **Custom Fields:**
+  - `Client` (`Client__c`) — Lookup Relationship to `Account`
+  - `Status` (`Status__c`) — Picklist (`Open` [Default], `On Hold`, `Closed`)
+  - `Min Experience` (`Min_Experience__c`) — Number (`2` digits, `1` decimal place)
+- **Job Opening Seed Data:** Added three job opening records linked to TalentBridge's client accounts:
+
+| Job Title | Client | Status | Min Experience |
+| :--- | :--- | :--- | :--- |
+| **Salesforce Developer** | Nimbus Software | `Open` | `2.0` years |
+| **QA Engineer** | Orbit Fintech | `Open` | `1.0` year |
+| **Java Lead** | Nimbus Software | `Closed` | `6.0` years |
+
+- **List View & Related List:** Created the **`Open Jobs`** list view filtered by `Status equals Open` (displaying `Job Title`, `Client`, and `Min Experience`), and verified the **`Job Openings`** related list on the `Nimbus Software` Account record page.
+
+### Bonus Challenge — Field Label vs. API Name
+- **UI vs. System:** A field’s **Label** is the human-readable display name shown on page layouts, list views, and reports (e.g., `Min Experience`), whereas its **API Name** is the unique backend identifier used in formulas, Flows, SOQL, and Apex (e.g., `Min_Experience__c`).
+
+### What I Learned
+Create a custom object whenever the business needs to track a distinct entity (such as a Job Opening) that standard Salesforce objects cannot represent cleanly on their own.
+
+### Next
+Ready for Day 3 🚀
+
+### LinkedIn Proof
+- [View Day 2 LinkedIn Post](PASTE_YOUR_DAY_2_LINKEDIN_LINK_HERE)
+
+**Day 2/30 Challenge Completed.**
