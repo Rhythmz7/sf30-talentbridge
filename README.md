@@ -81,6 +81,6 @@ Create a custom object whenever the business needs to track a distinct entity (s
 Ready for Day 3 🚀
 
 ### LinkedIn Proof
-- [View Day 2 LinkedIn Post](PASTE_YOUR_DAY_2_LINKEDIN_LINK_HERE)
+- [View Day 2 LinkedIn Post](https://lnkd.in/p/d2YcXMYY)
 
 **Day 2/30 Challenge Completed.**
