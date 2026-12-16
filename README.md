@@ -2,7 +2,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-Salesforce-00A1E0?style=flat-square&logo=salesforce&logoColor=white)
 ![Edition](https://img.shields.io/badge/Org-Developer%20Edition-1798C1?style=flat-square)
-![Progress](https://img.shields.io/badge/Progress-Day%202%2F30-2EA44F?style=flat-square)
+![Progress](https://img.shields.io/badge/Progress-Day%204%2F30-2EA44F?style=flat-square)
 ![Challenge](https://img.shields.io/badge/Challenge-PermiesIntelli%20SF30-0B5CAB?style=flat-square)
 
 30-day hands-on Salesforce recruitment application build for **TalentBridge**, a Hyderabad-based IT staffing agency transitioning from spreadsheet tracking to a structured Salesforce CRM.
@@ -117,3 +117,35 @@ Ready for Day 4 🚀
 - [View Day 3 LinkedIn Post](https://lnkd.in/p/dir6td_6)
 
 **Day 3/30 Challenge Completed.**
+
+---
+
+## Day 4/30 — Rules That Protect the Data (Validation Rules & Cross-Object Formula)
+
+### Objective
+Enforce data quality across TalentBridge's recruitment pipeline by blocking negative candidate experience, preventing new applications on closed job openings, and automatically flagging whether each applicant meets the role's minimum experience requirement.
+
+### What I Built
+- **Candidate Validation Rule (`Experience_Not_Negative`):** Blocked `Total_Experience__c < 0` on `Candidate` with the field-level error message `"Experience cannot be negative."` (verified by testing `-3.0` years).
+- **Application Validation Rule (`Job_Must_Be_Open`):** Used `AND(ISNEW(), ISPICKVAL(Job_Opening__r.Status__c, "Closed"))` on `Application` to block new applications on closed roles (`"This job is closed and cannot take new applications."`), verified by attempting to apply `Sneha Rao` to `Java Lead` (`Closed`).
+- **Cross-Object Checkbox Formula (`Meets_Experience__c`):** Created `Meets Experience` on `Application` using `Candidate__r.Total_Experience__c >= Job_Opening__r.Min_Experience__c` to evaluate qualification status across records:
+
+| Application | Candidate | Job Opening | Candidate Exp. | Min Exp. Required | Meets Experience |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **APP-0001** | Priya Sharma | Salesforce Developer | `3.0` years | `2.0` years | ✅ Checked (`True`) |
+| **APP-0002** | Arjun Reddy | QA Engineer | `1.5` years | `1.0` year | ✅ Checked (`True`) |
+| **APP-0003** | Sneha Rao | QA Engineer | `0.0` years | `1.0` year | ⬜ Unchecked (`False`) |
+
+### Bonus Challenge — Why `ISNEW()` Matters on Closed Jobs
+- **Protecting Existing Records on Edit:** Without `ISNEW()`, closing a job opening later would freeze all existing `Application` records linked to it, preventing recruiters from updating candidate stages (such as moving applicants to `Hired` or `Rejected`).
+
+### What I Learned
+Declarative validation rules and cross-object formulas turn everyday recruiter pain points into automated guardrails—preventing bad data at entry while surfacing instant qualification insights without code.
+
+### Next
+Ready for Day 5 🚀
+
+### LinkedIn Proof
+- [View Day 4 LinkedIn Post](https://lnkd.in/p/dg8Qmxe2)
+
+**Day 4/30 Challenge Completed.**
