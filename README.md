@@ -114,6 +114,6 @@ A junction object with two Master-Detail relationships cleanly solves many-to-ma
 Ready for Day 4 🚀
 
 ### LinkedIn Proof
-- [View Day 3 LinkedIn Post](PASTE_YOUR_DAY_3_LINKEDIN_LINK_HERE)
+- [View Day 3 LinkedIn Post](https://lnkd.in/p/dir6td_6)
 
 **Day 3/30 Challenge Completed.**
