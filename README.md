@@ -84,3 +84,36 @@ Ready for Day 3 🚀
 - [View Day 2 LinkedIn Post](https://lnkd.in/p/d2YcXMYY)
 
 **Day 2/30 Challenge Completed.**
+
+---
+
+## Day 3/30 — Candidates and Applications (Junction Object & Roll-Up Summary)
+
+### Objective
+Model a many-to-many recruitment workflow in Salesforce by creating a `Candidate` object, a junction `Application` object with dual Master-Detail relationships, and an automated `Applicant Count` Roll-Up Summary field on `Job Opening`.
+
+### What I Built
+- **Custom Object (`Candidate__c`):** Created `Candidate` with `Candidate Name` (`Text`) as the Record Name, custom tab, **Reports** and **Search** enabled, plus `Email` (`Email`), `Phone` (`Phone`), and `Total Experience` (`Number(2, 1)`).
+- **Junction Object (`Application__c`):** Created `Application` with `Auto Number` (`APP-{0000}`, starting at `1`), custom tab, **Reports** and **Activities** enabled, two **Master-Detail Relationships** (`Job Opening` and `Candidate`), and a `Stage` picklist (`Applied` [Default], `Screening`, `Interview`, `Offered`, `Hired`, `Rejected`).
+- **Roll-Up Summary (`Applicant_Count__c`):** Added a `COUNT` Roll-Up Summary field on `Job Opening` summarizing child `Applications`.
+- **Candidate & Application Seed Data:** Added three candidates and linked three job applications, verifying `QA Engineer` automatically displays an `Applicant Count` of `2`:
+
+| Candidate Name | Email | Total Experience | Applied Role | Stage |
+| :--- | :--- | :--- | :--- | :--- |
+| **Priya Sharma** | `priya.sharma@example.com` | `3.0` years | Salesforce Developer | `Applied` |
+| **Arjun Reddy** | `arjun.reddy@example.com` | `1.5` years | QA Engineer | `Applied` |
+| **Sneha Rao** | `sneha.rao@example.com` | `0.0` years | QA Engineer | `Applied` |
+
+### Bonus Challenge — Why Account Cannot Roll Up Job Openings
+- **Lookup vs. Master-Detail:** Salesforce only allows Roll-Up Summary fields on the master side of a **Master-Detail** relationship, whereas `Job Opening` is connected to `Account` via a **Lookup** relationship.
+
+### What I Learned
+A junction object with two Master-Detail relationships cleanly solves many-to-many data modeling in Salesforce and unlocks native Roll-Up Summary counts with zero code.
+
+### Next
+Ready for Day 4 🚀
+
+### LinkedIn Proof
+- [View Day 3 LinkedIn Post](PASTE_YOUR_DAY_3_LINKEDIN_LINK_HERE)
+
+**Day 3/30 Challenge Completed.**
