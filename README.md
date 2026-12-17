@@ -183,7 +183,7 @@ Configure role-based access in TalentBridge so client Hiring Managers can view r
 ### What I Learned
 Salesforce permissions are additive: keeping the profile restrictive (`Stage` read-only) and granting elevated access through a permission set (`TB Recruiter`) lets you give one person extra permissions without affecting anyone else on the same profile.
 
-### Next
+### Next 
 Ready for Day 6 🚀
 
 ### LinkedIn Proof
