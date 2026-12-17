@@ -149,3 +149,44 @@ Ready for Day 5 🚀
 - [View Day 4 LinkedIn Post](https://lnkd.in/p/dg8Qmxe2)
 
 **Day 4/30 Challenge Completed.**
+
+---
+
+## Day 5/30 — Recruiters and Hiring Managers (Field-Level Security & Permission Sets)
+
+### Objective
+Configure role-based access in TalentBridge so client Hiring Managers can view recruitment records with `Stage` locked as read-only, while Recruiters receive additive permission to create records and update application stages—tested directly by logging in as the end user.
+
+### What I Built
+- **Hiring Manager User:** Created a `Standard User` (`Salesforce` licence) named `Hiring Manager` (`hiring.manager.pratham@talentbridge.sf30`) to work within the Developer Edition licence limit.
+- **Field-Level Security (`Stage__c`):** Set `Application.Stage` to **Visible** and **Read-Only** for the `Standard User` profile (kept `System Administrator` editable).
+- **Permission Sets Comparison:**
+
+| Permission Set | Object Permissions (`Job Opening`, `Candidate`, `Application`) | `Application.Stage` Access | Final Status on Hiring Manager |
+| :--- | :--- | :--- | :--- |
+| **`TB Hiring Manager`** | Read | Read Only (Profile FLS + Read Access) | ✅ Assigned |
+| **`TB Recruiter`** | Read, Create, Edit | Read & Edit | 🔁 Tested, then removed |
+
+- **End-User Verification (`Login As` on `APP-0001`):**
+  - **With `TB Hiring Manager` only:** `APP-0001` (`Salesforce Developer` / `Priya Sharma`) displayed `Stage` as `Applied` with no `Edit` button and no inline edit pencil icon (`Meets Experience` checked).
+  - **With `TB Recruiter` added:** The same `APP-0001` record displayed both the top-right `Edit` button and the blue edit pencil icon next to `Stage`.
+  - **Cleanup:** Removed `TB Recruiter` afterwards to restore read-only Hiring Manager access.
+
+### Troubleshooting Notes
+- **Missing Login Link:** Enabled **Administrators Can Log in as Any User** under **Setup > Login Access Policies**.
+- **`Applications` Tab Visibility After Cleanup:** Verified `TB Hiring Manager` remained assigned to `Hiring Manager` and confirmed tab visibility (`Available` + `Visible`) plus field-level **Read Access** on `Stage` and `Meets Experience`.
+
+### Bonus Challenge — Login Access Policies & Permission Sets
+- **Setup Page:** **Login Access Policies** (`Setup > Security > Login Access Policies` → *Administrators Can Log in as Any User*).
+- **Why Permission Sets Beat Extra Profiles:** Profiles define baseline access for broad job roles, whereas permission sets grant flexible, stackable permissions to specific individuals without cloning and maintaining numerous near-duplicate profiles.
+
+### What I Learned
+Salesforce permissions are additive: keeping the profile restrictive (`Stage` read-only) and granting elevated access through a permission set (`TB Recruiter`) lets you give one person extra permissions without affecting anyone else on the same profile.
+
+### Next
+Ready for Day 6 🚀
+
+### LinkedIn Proof
+- [View Day 5 LinkedIn Post](https://lnkd.in/p/dScFisix)
+
+**Day 5/30 Challenge Completed.**
