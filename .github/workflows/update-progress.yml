@@ -1,0 +1,85 @@
+name: Update Progress Badge
+
+on:
+  push:
+    branches:
+      - main # Change to "master" if your default branch is master
+    paths:
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-badge:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Update Progress badge in README.md
+        run: |
+          python3 - <<'EOF'
+          import re
+          from pathlib import Path
+
+          TOTAL_DAYS = 30
+          readme_path = Path("README.md")
+          content = readme_path.read_text(encoding="utf-8")
+
+          # Prefer headings like "## Day 5/30", fall back to "## Day 5"
+          matches = re.findall(
+              r"(?m)^#{1,4}\s*[^\n\w]*Day\s+(\d+)\s*/\s*30\b",
+              content,
+              flags=re.IGNORECASE,
+          )
+          if not matches:
+              matches = re.findall(
+                  r"(?m)^#{1,4}\s*[^\n\w]*Day\s+(\d+)\b",
+                  content,
+                  flags=re.IGNORECASE,
+              )
+
+          valid_days = [int(d) for d in matches if 1 <= int(d) <= TOTAL_DAYS]
+          if not valid_days:
+              print("No Day heading found in README.md. Skipping update.")
+              raise SystemExit(0)
+
+          current_day = max(valid_days)
+          new_badge = (
+              f"![Progress](https://img.shields.io/badge/"
+              f"Progress-Day%20{current_day}%2F{TOTAL_DAYS}-2EA44F?style=flat-square)"
+          )
+
+          badge_pattern = re.compile(
+              r"!\[Progress\]\(https://img\.shields\.io/badge/"
+              r"Progress-Day%20\d+%2F30-2EA44F\?style=flat-square\)",
+              flags=re.IGNORECASE,
+          )
+
+          if not badge_pattern.search(content):
+              print("Progress badge line not found in README.md. Skipping update.")
+              raise SystemExit(0)
+
+          updated = badge_pattern.sub(lambda _: new_badge, content, count=1)
+
+          if updated != content:
+              readme_path.write_text(updated, encoding="utf-8")
+              print(f"Updated badge to Day {current_day}/{TOTAL_DAYS}.")
+          else:
+              print(f"Badge already at Day {current_day}/{TOTAL_DAYS}.")
+          EOF
+
+      - name: Commit and push updated README
+        run: |
+          if git diff --quiet README.md; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md
+          git commit -m "chore: update progress badge [skip ci]"
+          git push
