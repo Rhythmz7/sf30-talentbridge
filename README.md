@@ -190,3 +190,47 @@ Ready for Day 6 🚀
 - [View Day 5 LinkedIn Post](https://lnkd.in/p/dScFisix)
 
 **Day 5/30 Challenge Completed.**
+
+---
+
+## Day 6/30 — Interview Reminders with Flow (Record-Triggered Flow & Cross-Object Ownership)
+
+### Objective
+Automate interview follow-ups for TalentBridge recruiters with zero code by creating a high-priority reminder task due in two days whenever an `Application` reaches the `Interview` stage.
+
+### What I Built
+- **Record-Triggered Flow (`Interview Reminder` / `Interview Reminder - V1`):** Built on `Application` (`Application__c`), triggered when **a record is created or updated**, and optimized for **Actions and Related Records**.
+- **Entry Condition & Duplicate Guard:** Configured `Stage` (`Stage__c`) `Equals` `Interview` (`All Conditions Are Met (AND)`), running **only when a record is updated to meet the condition requirements** so repeat saves do not create duplicate tasks.
+- **Date Formula Resource (`DueDateOnly`):** Added a `Date` formula resource using `TODAY() + 2` to calculate the due date dynamically.
+- **Create Records Element (`Create Interview Reminder Task` / `Create_Interview_Reminder_Task`):** Configured to create one `Task` manually with cross-object owner assignment:
+
+| Task Field | API Name | Mapped Value |
+| :--- | :--- | :--- |
+| **Subject** | `Subject` | `Schedule interview` |
+| **Related To ID** | `WhatId` | `{!$Record.Id}` (`Triggering Application__c > Record ID`) |
+| **Priority** | `Priority` | `High` |
+| **Assigned To ID** | `OwnerId` | `{!$Record.Job_Opening__r.OwnerId}` (`Triggering Application__c > Job Opening > Owner ID`) |
+| **Due Date Only** | `ActivityDate` | `{!DueDateOnly}` (`TODAY() + 2`) |
+
+- **End-to-End Verification (`APP-0001`):**
+  - **Positive Test:** Updated `APP-0001` (`Salesforce Developer` / `Priya Sharma`) to `Stage = Interview` on Dec 18, 2026 (`9:50 pm`) → verified a single `High`-priority **`Schedule interview`** task appeared under **Activity** (enabled via **Activities** on Day 3), due **`20-Dec`**.
+  - **Duplicate Check:** Re-saved `APP-0001` with no changes (`9:52 pm`) → confirmed no second task was created (only the original task remained).
+
+### Troubleshooting Notes
+- **Hardcoded Due Date & Wrong Lookup Path:** Early drafts used a static date (`02/12/2026`) and an incorrect user-account lookup path; replaced the static date with the `DueDateOnly` (`TODAY() + 2`) formula resource.
+- **Swapped `WhatId` & `OwnerId` Mappings:** In one draft, `Related To ID` and `Assigned To ID` were reversed. Mapped `Related To ID` to `Triggering Application__c > Record ID` (so the task appears under `APP-0001`'s **Activity** tab) and `Assigned To ID` to `Triggering Application__c > Job Opening > Owner ID`.
+
+### Bonus Challenge — Flow Debug on Non-Matching Record
+- **Setup:** Ran **Debug** on `Interview Reminder - V1` (`12/19/2026, 11:33 PM`) as **updated** with start conditions enforced on **Arjun Reddy**'s application (`APP-0002`, `Stage: Applied`).
+- **Outcome & Explanation:** Flow returned **`Not Triggered`** (*"The triggering record didn't meet the start conditions."*) and finished in `0.82 seconds`. No task was created because `Stage` was `Applied` instead of `Interview`, stopping the Flow before `Create Records`.
+
+### What I Learned
+Because `Application` is a detail record in a Master-Detail relationship with no owner field of its own, Flow cross-object traversal (`{!$Record.Job_Opening__r.OwnerId}`) cleanly routes task ownership back to the parent `Job Opening`'s owner—while proper entry conditions prevent duplicate tasks without Apex.
+
+### Next
+Ready for Day 7 🚀
+
+### LinkedIn Proof
+- [View Day 6 LinkedIn Post](https://lnkd.in/p/...)
+
+**Day 6/30 Challenge Completed.**
