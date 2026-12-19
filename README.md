@@ -231,6 +231,6 @@ Because `Application` is a detail record in a Master-Detail relationship with no
 Ready for Day 7 🚀
 
 ### LinkedIn Proof
-- [View Day 6 LinkedIn Post](https://lnkd.in/p/...)
+- [View Day 6 LinkedIn Post](https://lnkd.in/p/dKsAai-s)
 
 **Day 6/30 Challenge Completed.**
