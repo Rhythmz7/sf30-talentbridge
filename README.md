@@ -281,3 +281,50 @@ Ready for Day 8 🚀
 
 **Day 7/30 Challenge Completed.**
 
+---
+
+## Day 8/30 — Duplicate Candidates (Lists, Sets & Maps in Apex)
+
+### Objective
+Build a reusable Apex utility class using `List`, `Set`, and `Map` collections to group TalentBridge `Candidate__c` records by normalised email and identify duplicate entries regardless of letter casing or extra whitespace.
+
+### What I Built
+- **Duplicate Test Record (`8.1`):** Created a second Candidate record (`Priya S`, `3.0` years experience) using `Priya Sharma`'s email typed in capitals (`PRIYA.SHARMA@EXAMPLE.COM`). Salesforce's Email field displayed both rows as `priya.sharma@example.com` across `7` total records in **Candidates → All**.
+- **Apex Class (`8.2` — `CandidateDuplicates.apxc`, API v68):**
+  - `public with sharing class CandidateDuplicates`
+  - `byEmail(List<Candidate__c> candidates)` — skips blank emails using `String.isBlank(c.Email__c)`, normalises keys via `c.Email__c.trim().toLowerCase()`, and groups records into `Map<String, List<Candidate__c>>`.
+  - `duplicateEmails(List<Candidate__c> candidates)` — calls `byEmail()` and returns a `Set<String>` containing every key with `groups.get(email).size() > 1`.
+  - Compiled cleanly with an empty **Problems** tab.
+- **Anonymous Apex Verification (`8.3`):** Executed:
+  ```apex
+  List<Candidate__c> everyone = [SELECT Id, Name, Email__c FROM Candidate__c];
+  System.debug(CandidateDuplicates.duplicateEmails(everyone));
+  ```
+  - **Debug Only Log (`12/21/2026, 12:57:40 AM`, org: `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com`):** Returned `[2]|DEBUG|{priya.sharma@example.com}` at `00:57:40:037`.
+- **Cleanup & Data Audit:** Fixed Kiran Kumar's email typo (`iran@example.com` → `kiran@example.com`) and deleted `Priya S` (keeping `Priya Sharma`), leaving `6` unique candidates ready for Day 10 (`Anita Das`, `Arjun Reddy`, `Kiran Kumar`, `Priya Sharma`, `Rahul Verma`, `Sneha Rao`).
+
+| Collection | Used In | Role in `CandidateDuplicates` |
+| :--- | :--- | :--- |
+| **`List<Candidate__c>`** | Input & Map values | Holds queried candidates and all matching records sharing an email key |
+| **`Map<String, List<Candidate__c>>`** | `byEmail()` return | Groups candidates by normalised email (`trim().toLowerCase()`) in a single pass |
+| **`Set<String>`** | `duplicateEmails()` return | Stores each duplicate email address once with no repeats |
+
+### Troubleshooting Notes
+- **Case Normalisation:** Although Salesforce's UI Email field lowercased the uppercase entry on save, keeping `c.Email__c.trim().toLowerCase()` plus `String.isBlank(c.Email__c)` makes the class safe for test data, imports, and API payloads that bypass UI formatting.
+- **Data Audit:** Caught a typo in **Candidates → All** (`iran@example.com` on `Kiran Kumar`) and corrected it to `kiran@example.com` before removing `Priya S`.
+
+### Bonus Challenge
+- **Why `toLowerCase()` and `trim()`:** They remove accidental leading/trailing spaces and ignore letter casing so variations like `' PRIYA.SHARMA@EXAMPLE.COM '` and `'priya.sharma@example.com'` resolve to the same `Map` key.
+- **Why `duplicateEmails` returns a `Set`, not a `List`:** A `Set` stores unique elements only (so each duplicate email is reported once) and supports fast membership checks, whereas a `List` allows duplicates.
+
+### What I Learned
+Grouping records in a `Map` by a normalised key turns duplicate detection into clean, single-pass, reusable Apex instead of nested loops.
+
+### Next
+Ready for Day 9 🚀
+
+### LinkedIn Proof
+- [View Day 8 LinkedIn Post](https://www.linkedin.com/posts/pratham-zodape_permiesintellisf30-salesforce-salesforcedeveloper-ugcPost-7540529042236706816-wqTP/)
+
+**Day 8/30 Challenge Completed.**
+
