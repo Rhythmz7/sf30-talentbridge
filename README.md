@@ -234,3 +234,49 @@ Ready for Day 7 🚀
 - [View Day 6 LinkedIn Post](https://lnkd.in/p/dKsAai-s)
 
 **Day 6/30 Challenge Completed.**
+
+---
+
+## Day 7/30 — Import Day: Your First Apex (Bulk DML, Partial Save & Error Handling)
+
+### Objective
+Import three new candidates for TalentBridge's `Salesforce Developer` job opening using Anonymous Apex, observe how an all-or-none `insert` rolls back when a Day 4 validation rule fires, and fix it using partial-save DML (`Database.insert(..., false)`) with error logging and safe application creation.
+
+### What I Built
+- **Developer Console Setup:** Enabled the Developer Console via `Setup → Quick Find → Web Console` (`Enable Developer Console` → **Active**) and opened **Debug → Open Execute Anonymous Window**.
+- **All-or-None Failure Test (`7.2`):** Ran `insert people;` with three `Candidate__c` records (`Rahul Verma`, `Anita Das`, and `Kiran Kumar` with `Total_Experience__c = -1`). The batch failed on row `2` (0-indexed: **Kiran Kumar**) at `12/20/2026, 10:35:05 PM` with:
+  - `Line: 9, Column: 1`
+  - `System.DmlException: Insert failed. First exception on row 2; first error: FIELD_CUSTOM_VALIDATION_EXCEPTION, Experience cannot be negative.: [Total_Experience__c]`
+  - Checked the **Candidates** tab and confirmed none of the three records were saved (all-or-none rollback).
+- **Partial-Save Fix & Application Linking (`7.3`):** Replaced `insert people;` with `Database.insert(people, false)`, looped through `Database.SaveResult[]` to log rejected rows via `System.debug()`, queried the `Salesforce Developer` `Job_Opening__c` record, and inserted `Application__c` records only where `c.Id != null`.
+
+| Candidate Name | Email | Input Experience | `insert people;` | `Database.insert(people, false)` | Final Org Status |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **Rahul Verma** | `rahul@example.com` | `2.0` years | Rolled back | ✅ Inserted + `Application__c` created | In `Candidates` (linked to `Salesforce Developer`) |
+| **Anita Das** | `anita@example.com` | `4.0` years | Rolled back | ✅ Inserted + `Application__c` created | In `Candidates` (linked to `Salesforce Developer`) |
+| **Kiran Kumar** | `kiran@example.com` | `-1.0` year (bad data) | Failed (row `2`) | ❌ Rejected & logged (`c.Id == null`) | Added manually (`1.0` year) |
+
+- **Verification & Data Fix (`7.4`):**
+  - **Debug Only Log (`12/20/2026, 10:38:27 PM`, `Status: Success`):** Confirmed `[13]|DEBUG|Kiran Kumar: Experience cannot be negative.` and `[26]|DEBUG|2 applications created`.
+  - **Roll-Up Check:** Verified `Salesforce Developer` (`Client: Nimbus Software`, `Status: Open`, `Min Experience: 2.0`, `Owner: PRATHAM ZODAPE`, last modified `20/12/2026, 10:38 pm`) shows **`Applicant Count: 3`** (`Priya Sharma` + `Rahul Verma` + `Anita Das`).
+  - **Manual Fix:** Added **Kiran Kumar** (`kiran@example.com`, `1` year experience) via **Candidates → New**; confirmed **`6 items`** in **Candidates** (`Kiran Kumar`, `Anita Das`, `Rahul Verma`, `Arjun Reddy`, `Sneha Rao`, `Priya Sharma`).
+
+### Troubleshooting Notes
+- **VS Code Web Console Redirect:** Clicking Developer Console initially opened the VS Code–based Web Console; set **Enable Developer Console** to **Active** under `Setup → Quick Find → Web Console` and reloaded to run Anonymous Apex in the Developer Console.
+- **Full Batch Rollback on Invalid Row:** Standard `insert` rolled back all three candidates over one negative experience value. Fixed with `Database.insert(people, false)`, `System.debug()` error reporting, and a `c.Id != null` check before inserting child `Application__c` records.
+
+### Bonus Challenge — 3-Line Incident Note for TalentBridge
+1. **What failed:** The initial Apex candidate import failed on row `2` (`Kiran Kumar`, `Total_Experience__c = -1`) with `FIELD_CUSTOM_VALIDATION_EXCEPTION: Experience cannot be negative.` from the Day 4 `Experience_Not_Negative` validation rule.
+2. **Why nothing saved the first time:** Standard `insert` uses all-or-none DML, so one invalid record rolled back the entire transaction and kept `Rahul Verma` and `Anita Das` from saving.
+3. **What I changed:** Switched to `Database.insert(people, false)` to commit valid rows, logged the rejected row with `System.debug()`, created `Application__c` records only for inserted candidates (`c.Id != null`), and added `Kiran Kumar` manually with `1` year of experience.
+
+### What I Learned
+Knowing when to use **all-or-none** (`insert`) versus **partial success** (`Database.insert(list, false)`) is core to reliable bulk imports—preserving valid records while isolating and explaining every rejected row.
+
+### Next
+Ready for Day 8 🚀
+
+### LinkedIn Proof
+- [View Day 7 LinkedIn Post](https://lnkd.in/p/dPzfi9A5)
+
+**Day 7/30 Challenge Completed.**
