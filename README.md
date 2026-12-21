@@ -404,7 +404,99 @@ Combining child-to-parent traversal (`__r`), parent-to-child subqueries, `Aggreg
 ### Next
 Ready for Day 10 🚀
 
+
 ### LinkedIn Proof
 - [View Day 9 LinkedIn Post](https://www.linkedin.com/posts/pratham-zodape_permiesintellisf30-salesforce-salesforcedeveloper-ugcPost-7540809957911289856-Nvz-/?utm_source=share&utm_medium=member_desktop&rcm=ACoAAFE-QV0BT_bOunYLgCMf_8jR5cP2L771ffQ)
 
 **Day 9/30 Challenge Completed.**
+
+---
+
+## Day 10/30 — The Client Sends the Sheet Again (DML: Insert, Update, Upsert, Delete & Undelete)
+
+### Objective
+Process a mixed job-fair candidate sheet without duplicates or missed records by marking `Email__c` as an External ID and exercising `Database.upsert()`, bulk `update`, `delete`, and `undelete` (`ALL ROWS`) in Apex.
+
+### What I Built
+All operations ran against `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` on `December 21, 2026`.
+
+| Step | Location / Time | Action | Result Observed |
+| :--- | :--- | :--- | :--- |
+| **`10.1` External ID** | Setup → `Candidate` → `Email__c` (`11:27 PM`) | Ticked **External ID** (left **Unique** unticked for Bonus testing) | Saved cleanly by `PRATHAM ZODAPE` |
+| **`10.2` Upsert sheet** | Execute Anonymous (`23:29:14:127`) | `Database.upsert(sheet, Candidate__c.Email__c, false)` | `Rahul Verma -> updated` (`2.0` → `2.5`), `Meena Iyer -> created` (`5.0`); `Candidates → All` shows `7` records |
+| **`10.3A` Bulk update** | Execute Anonymous (`11:31:53 PM`) | Single query + loop + `update` for `QA Engineer` (`Stage__c = 'Applied'` → `'Screening'`) | Moved `APP-0003` and `APP-0002` (`Total moved to Screening: 2`) |
+| **`10.3B` Soft delete** | Execute Anonymous (`23:36:57:089`) | `delete meena;` + verified **My Recycle Bin** | `Deleted: Meena Iyer (a01aj00004UQzitAAD)`; confirmed in Recycle Bin (`21/12/2026, 11:36 pm`) |
+| **`10.3C` Undelete** | Execute Anonymous (`23:38:25:131`) | SOQL with `IsDeleted = true ALL ROWS` + `undelete` | `USER_DEBUG`: `Undeleted: Meena Iyer (a01aj00004UQzitAAD)` |
+| **`Bonus` Duplicate ID** | Execute Anonymous (`11:44:45 PM`) | Inserted duplicate `Priya S`, ran `upsert` on `Email__c`, then deleted `Priya S` | `DUPLICATE_EXTERNAL_ID` across `[a01aj00004URrZaAAL, a01aj00004SjVv7AAF]`; deleted `a01aj00004URrZaAAL` |
+
+- **Upsert Snippet (`10.2`):**
+  ```apex
+  List<Candidate__c> sheet = new List<Candidate__c>{
+      new Candidate__c(Name = 'Rahul Verma', Email__c = 'rahul@example.com',
+                       Total_Experience__c = 2.5),
+      new Candidate__c(Name = 'Meena Iyer', Email__c = 'meena@example.com',
+                       Total_Experience__c = 5)
+  };
+  Database.UpsertResult[] results = Database.upsert(sheet, Candidate__c.Email__c, false);
+  for (Integer i = 0; i < results.size(); i++) {
+      String outcome = !results[i].isSuccess()
+          ? 'FAILED: ' + results[i].getErrors()[0].getMessage()
+          : (results[i].isCreated() ? 'created' : 'updated');
+      System.debug(sheet[i].Name + ' -> ' + outcome);
+  }
+  ```
+
+- **Bulk Update (`10.3A` — `23:31:53:046` to `23:31:53:651`):**
+  ```apex
+  List<Application__c> qaApps = [
+      SELECT Id, Name, Stage__c
+      FROM Application__c
+      WHERE Job_Opening__r.Name = 'QA Engineer' AND Stage__c = 'Applied'
+  ];
+  for (Application__c app : qaApps) {
+      app.Stage__c = 'Screening';
+      System.debug('Moving to Screening: ' + app.Name);
+  }
+  if (!qaApps.isEmpty()) {
+      update qaApps;
+  }
+  System.debug('Total moved to Screening: ' + qaApps.size());
+  ```
+
+- **Undelete (`10.3C` — `23:38:25:131`):**
+  ```apex
+  List<Candidate__c> deletedMeena = [
+      SELECT Id, Name, Email__c, IsDeleted
+      FROM Candidate__c
+      WHERE Email__c = 'meena@example.com' AND IsDeleted = true
+      ALL ROWS
+  ];
+  if (!deletedMeena.isEmpty()) {
+      undelete deletedMeena;
+      System.debug('Undeleted: ' + deletedMeena[0].Name + ' (' + deletedMeena[0].Id + ')');
+  }
+  ```
+
+### Troubleshooting Notes
+- **`No deleted record found` on second run (`23:44:04:016`):** Re-running the `IsDeleted = true ALL ROWS` query after `Meena Iyer` had already been restored at `23:38:25:131` finds zero rows because active records have `IsDeleted = false`.
+- **Keeping `Unique` unticked on `Email__c`:** Leaving **Unique** unchecked allowed the Bonus Challenge to create a duplicate `Priya S` and observe how `upsert` reacts at runtime; Day 8's cleanup was what kept `10.2` running cleanly.
+
+### Bonus Challenge
+- **Duplicate External ID Run (`23:44:45:059`–`23:44:45:421`):**
+  - Inserted duplicate `Priya S` (`a01aj00004URrZaAAL`) with `priya.sharma@example.com`.
+  - `Database.upsert(..., Candidate__c.Email__c, false)` failed with:
+    - `ERROR STATUS: DUPLICATE_EXTERNAL_ID`
+    - `ERROR MSG: Email: more than one record found for external id field: [a01aj00004URrZaAAL, a01aj00004SjVv7AAF]`
+  - **Why:** Matching by External ID requires at most one matching record; with two records sharing the same email (`Priya S` and `Priya Sharma`), Salesforce refuses to guess which record to update.
+  - **Cleanup:** Deleted `a01aj00004URrZaAAL` immediately after logging the error.
+
+### What I Learned
+External ID `upsert` handles mixed create/update imports in a single call—provided every key maps uniquely—while bulk DML and `ALL ROWS` make updates, soft deletes, and recovery predictable and safe.
+
+### Next
+Ready for Day 11 🚀
+
+### LinkedIn Proof
+- [View Day 10 LinkedIn Post](https://lnkd.in/p/dcnPETDM)
+
+**Day 10/30 Challenge Completed.**
