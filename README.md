@@ -2,7 +2,7 @@
 
 ![Platform](https://img.shields.io/badge/Platform-Salesforce-00A1E0?style=flat-square&logo=salesforce&logoColor=white)
 ![Edition](https://img.shields.io/badge/Org-Developer%20Edition-1798C1?style=flat-square)
-![Progress](https://img.shields.io/badge/Progress-Day%208%2F30-2EA44F?style=flat-square)
+![Progress](https://img.shields.io/badge/Progress-Day%209%2F30-2EA44F?style=flat-square)
 ![Challenge](https://img.shields.io/badge/Challenge-PermiesIntelli%20SF30-0B5CAB?style=flat-square)
 
 30-day hands-on Salesforce recruitment application build for **TalentBridge**, a Hyderabad-based IT staffing agency transitioning from spreadsheet tracking to a structured Salesforce CRM.
