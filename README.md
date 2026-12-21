@@ -328,3 +328,83 @@ Ready for Day 9 🚀
 
 **Day 8/30 Challenge Completed.**
 
+---
+
+## Day 9/30 — Questions the Client Asks (SOQL Relationships, Subqueries & Aggregates)
+
+### Objective
+Answer TalentBridge's three weekly recruiter questions using SOQL in Developer Console—filtering records, traversing child-to-parent relationships, nesting parent-to-child subqueries, aggregating stage counts with `AggregateResult`, and querying safely with a bind variable.
+
+### What I Built
+All queries ran against `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` on `December 21, 2026`.
+
+| Step | Mode | Query / Logic | Result Observed |
+| :--- | :--- | :--- | :--- |
+| **`9.1` Open jobs with 0 applicants** | Query Editor (`8:44 PM`) | `SELECT Name, Client__r.Name FROM Job_Opening__c WHERE Status__c = 'Open' AND Applicant_Count__c = 0` | `Total Rows: 0` (every open job already has applicants) |
+| **`9.1` Interview stage + client** | Query Editor (`8:46 PM`) | `SELECT Name, Candidate__r.Name, Job_Opening__r.Name, Job_Opening__r.Client__r.Name FROM Application__c WHERE Stage__c = 'Interview'` | `Total Rows: 1` (`APP-0001`, `Priya Sharma`, `Salesforce Developer`, `Job_Opening__r.Client__r` shown as `[object Object]`) |
+| **`9.2` Jobs with applications** | Query Editor (`8:48 PM`) | `SELECT Name, (SELECT Name, Stage__c, Candidate__r.Name FROM Applications__r) FROM Job_Opening__c` | `Total Rows: 3` (`Salesforce Developer`, `QA Engineer`, `Java Lead` with no child rows) |
+| **`9.3` Count by stage** | Execute Anonymous (`20:49:27:031`) | `SELECT Stage__c, COUNT(Id) total FROM Application__c GROUP BY Stage__c` | `USER_DEBUG`: `Applied: 4`, `Interview: 1` |
+| **`Bonus` + `9.1` Client print** | Execute Anonymous (`8:56:53 PM`) | Bind variable `>= :minYears` (`2`) + safe-navigation `System.debug()` | `Priya Sharma: 3.0`, `Rahul Verma: 2.0`, `Anita Das: 4.0`; `APP-0001 \| Priya Sharma \| Salesforce Developer \| Nimbus Software` |
+
+- **Subquery Snapshot (`9.2`):**
+  - `Salesforce Developer` — `APP-0005` (`Applied`), `APP-0004` (`Applied`), plus additional truncated record(s) in the grid.
+  - `QA Engineer` — `APP-0003` (`Applied`), `APP-0002` (`Applied`), plus additional truncated record(s) in the grid.
+  - `Java Lead` — no child `Applications__r` rows returned (likely not in `Open` status, since Query 1 returned `0` rows).
+
+- **Aggregate Apex (`9.3`):**
+  ```apex
+  for (AggregateResult row : [
+      SELECT Stage__c, COUNT(Id) total
+      FROM Application__c
+      GROUP BY Stage__c
+  ]) {
+      System.debug(row.get('Stage__c') + ': ' + row.get('total'));
+  }
+  ```
+
+- **Readable Two-Level Lookup Print (`9.1`, `20:56:53:055`):**
+  ```apex
+  for (Application__c app : [
+      SELECT Name, Candidate__r.Name, Job_Opening__r.Name, Job_Opening__r.Client__r.Name
+      FROM Application__c
+      WHERE Stage__c = 'Interview'
+  ]) {
+      System.debug(
+          app.Name + ' | ' +
+          app.Candidate__r?.Name + ' | ' +
+          app.Job_Opening__r?.Name + ' | ' +
+          app.Job_Opening__r?.Client__r?.Name
+      );
+  }
+  ```
+  - **Debug Only Output:** `[17]|DEBUG|APP-0001 | Priya Sharma | Salesforce Developer | Nimbus Software`
+
+### Troubleshooting Notes
+- **`[object Object]` in Query Editor:** Developer Console's Query Editor grid renders two-level lookup fields (`Job_Opening__r.Client__r.Name`) and nested lookup objects inside subqueries (`Candidate__r`) as `[object Object]`. Printing the field directly with `System.debug()` in Execute Anonymous resolved it to `Nimbus Software`.
+- **Apex Loop vs. Query Editor:** `for (AggregateResult row : [...])` belongs in **Debug → Open Execute Anonymous Window**, since the Query Editor only accepts queries starting with `SELECT` or `FIND`.
+
+### Bonus Challenge
+- **Bind Variable Query (`20:56:53:002`–`20:56:53:016`):**
+  ```apex
+  Decimal minYears = 2;
+  for (Candidate__c c : [
+      SELECT Name, Total_Experience__c
+      FROM Candidate__c
+      WHERE Total_Experience__c >= :minYears
+  ]) {
+      System.debug(c.Name + ': ' + c.Total_Experience__c);
+  }
+  ```
+  - **Debug Only Output:** `Priya Sharma: 3.0`, `Rahul Verma: 2.0`, `Anita Das: 4.0`
+- **Why bind variables are safer than string concatenation:** A bind variable (`:minYears`) passes the value as a typed parameter rather than raw query text, protecting against **SOQL injection** on user input and avoiding escaping or formatting errors with quotes, dates, and decimals.
+
+### What I Learned
+Combining child-to-parent traversal (`__r`), parent-to-child subqueries, `AggregateResult` grouping, and bind variables lets you answer multi-object business questions cleanly and safely.
+
+### Next
+Ready for Day 10 🚀
+
+### LinkedIn Proof
+- [View Day 9 LinkedIn Post](https://www.linkedin.com/posts/pratham-zodape_permiesintellisf30-salesforce-salesforcedeveloper-ugcPost-7540809957911289856-Nvz-/?utm_source=share&utm_medium=member_desktop&rcm=ACoAAFE-QV0BT_bOunYLgCMf_8jR5cP2L771ffQ)
+
+**Day 9/30 Challenge Completed.**
