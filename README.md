@@ -500,3 +500,113 @@ Ready for Day 11 🚀
 - [View Day 10 LinkedIn Post](https://lnkd.in/p/dcnPETDM)
 
 **Day 10/30 Challenge Completed.**
+
+---
+
+## Day 11/30 — Hitting the Limits (Governor Limits & Bulkification)
+
+### Objective
+Load 150 candidates and 150 applications in a bulk-safe transaction, deliberately trigger `System.LimitException: Too many SOQL queries: 101` with a query inside a loop, and refactor it using both relationship traversal (1 query) and a `Set<Id>` + `Map<Id, Candidate__c>` pattern (2 queries).
+
+### What I Built
+All runs executed against `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` on `December 22, 2026`.
+
+| Step | Time (IST) | Pattern Tested | Result Observed |
+| :--- | :--- | :--- | :--- |
+| **`11.1` Bulk load** | `17:35:50:630` | `insert job`, `insert people` (150), `insert apps` (150) outside loops | `Job inserted: a00aj0000478YzJAAU` · `SOQL: 1 of 100` · `DML Statements: 3 of 150` · `DML Rows: 301 of 10000` |
+| **`11.2` Bad code** | After `11.1` | SOQL query inside `for (Application__c a : [...])` | `Line: 2, Column: 1` — `System.LimitException: Too many SOQL queries: 101` |
+| **`11.3` Relationship fix** | `17:39:02:176` | Single query with `Candidate__r.Total_Experience__c` | Printed `0.0`–`7.0` cycle (ending at `6.0`) · `Queries used: 1 of 100` |
+| **`Bonus` Map fix** | `17:40:50:081` | `Set<Id>` + `Map<Id, Candidate__c>` lookup before loop | Printed `0.0`–`7.0` cycle (ending at `6.0`) · `Queries used: 2 of 100` |
+
+- **Bulk Load (`11.1` — 3 DML statements for 301 records):**
+  ```apex
+  Account client = [SELECT Id FROM Account WHERE Name = 'Orbit Fintech' LIMIT 1];
+  Job_Opening__c job = new Job_Opening__c(
+      Name = 'Bulk Test Job',
+      Client__c = client.Id,
+      Status__c = 'Open',
+      Min_Experience__c = 0
+  );
+  insert job;
+
+  List<Candidate__c> people = new List<Candidate__c>();
+  for (Integer i = 1; i <= 150; i++) {
+      people.add(new Candidate__c(
+          Name = 'Load Test ' + i,
+          Email__c = 'load' + i + '@example.com',
+          Total_Experience__c = Math.mod(i, 8)
+      ));
+  }
+  insert people;
+
+  List<Application__c> apps = new List<Application__c>();
+  for (Candidate__c c : people) {
+      apps.add(new Application__c(
+          Job_Opening__c = job.Id,
+          Candidate__c = c.Id
+      ));
+  }
+  insert apps;
+  ```
+
+- **Unbulkified Code (`11.2` — hit 101 SOQL limit):**
+  ```apex
+  for (Application__c a : [SELECT Id, Candidate__c FROM Application__c]) {
+      Candidate__c c = [SELECT Total_Experience__c FROM Candidate__c WHERE Id = :a.Candidate__c];
+      System.debug(c.Total_Experience__c);
+  }
+  ```
+
+- **Bulk-Safe Fix (`11.3` — 1 SOQL query):**
+  ```apex
+  for (Application__c a : [SELECT Id, Candidate__r.Total_Experience__c FROM Application__c]) {
+      System.debug(a.Candidate__r.Total_Experience__c);
+  }
+  System.debug('Queries used: ' + Limits.getQueries() + ' of ' + Limits.getLimitQueries());
+  ```
+
+### Troubleshooting Notes
+- **Why Line 2 threw `Too many SOQL queries: 101`:** Line 1 (the outer `for` query) consumed query **#1**. Line 2 ran successfully **99** times (reaching `100 of 100` queries) and hit the governor limit on its **100th** execution (attempt **#101**). Because `Math.mod(150, 8) = 6`, both fixed runs finished at `6.0` for the 150th load-test record.
+
+### Bonus Challenge
+- **`Set<Id>` + `Map<Id, Candidate__c>` Fix (`17:40:50:081` — `Queries used: 2 of 100`):**
+  ```apex
+  List<Application__c> apps = [SELECT Id, Candidate__c FROM Application__c];
+
+  Set<Id> candidateIds = new Set<Id>();
+  for (Application__c a : apps) {
+      if (a.Candidate__c != null) {
+          candidateIds.add(a.Candidate__c);
+      }
+  }
+
+  Map<Id, Candidate__c> candidateMap = new Map<Id, Candidate__c>([
+      SELECT Id, Total_Experience__c
+      FROM Candidate__c
+      WHERE Id IN :candidateIds
+  ]);
+
+  for (Application__c a : apps) {
+      Candidate__c c = candidateMap.get(a.Candidate__c);
+      if (c != null) {
+          System.debug(c.Total_Experience__c);
+      }
+  }
+  System.debug('Queries used: ' + Limits.getQueries() + ' of ' + Limits.getLimitQueries());
+  ```
+- **When to choose `Set` + `Map` instead of a relationship query:**
+  1. **Inside Apex triggers (`Trigger.new` / `Trigger.old`):** parent relationship fields (`__r`) are not automatically populated in trigger context, so you gather IDs in a `Set<Id>` and query them into a `Map`.
+  2. **No direct lookup relationship:** matching records across unrelated objects via a shared key such as `Email__c`.
+  3. **Updating parent records once per unique ID:** modifying entries inside a `Map<Id, SObject>` and calling `update map.values()` avoids duplicate-ID errors.
+  4. **Polymorphic lookups or depth limits:** SOQL dot-notation caps out at 5 parent relationship levels and cannot traverse custom fields across polymorphic lookups.
+
+### What I Learned
+Keeping SOQL queries and DML statements outside loops—using relationship traversal when reading linked parent data or `Set` + `Map` when working in triggers or updating parents—keeps Apex safe against Salesforce governor limits at scale.
+
+### Next
+Ready for Day 12 🚀
+
+### LinkedIn Proof
+- [View Day 11 LinkedIn Post](https://lnkd.in/p/dq9Ac8as)
+
+**Day 11/30 Challenge Completed.**
