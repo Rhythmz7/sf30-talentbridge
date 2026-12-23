@@ -610,3 +610,94 @@ Ready for Day 12 🚀
 - [View Day 11 LinkedIn Post](https://lnkd.in/p/dq9Ac8as)
 
 **Day 11/30 Challenge Completed.**
+
+---
+
+## Day 12/30 — Your First Trigger (Handler Pattern, Duplicate Blocking & Auto-Closing Jobs)
+
+### Objective
+Block duplicate job applications per candidate/opening and automatically close a Job Opening when an application moves to `Hired`, using one thin trigger per object backed by a bulk-safe handler class.
+
+### What I Built
+All code was compiled in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (API Version `68`) and verified in the Sales app on `December 23, 2026`.
+
+| Step | Component / Record | Verification Details | Result Observed |
+| :--- | :--- | :--- | :--- |
+| **`12.1` Handler** | `ApplicationTriggerHandler.apxc` (`with sharing`, API `68`) | `blockDuplicates` (Set of `Candidate__c\|Job_Opening__c` keys) + `closeFilledJobs` (compares `oldMap`, bulk `update jobs`) | Compiled and saved cleanly |
+| **`12.2` Trigger** | `ApplicationTrigger` on `Application__c` (API `68`) | `before insert, after update` routing only to `ApplicationTriggerHandler` | Compiled and saved cleanly |
+| **`12.3A` Duplicate block** | `New Application` (`QA Engineer` + `Arjun Reddy`, Stage `Applied`) | Attempted duplicate save in Lightning UI | Blocked: `We hit a snag.` — `This candidate has already applied for this job.` |
+| **`12.3B` Application hired** | `APP-0001` (`Priya Sharma` — `Salesforce Developer`) | Changed **Stage** to `Hired` (`23/12/2026, 7:41 pm`) | Saved cleanly by `PRATHAM ZODAPE` |
+| **`12.3B` Job auto-closed** | `Salesforce Developer` (`Client`: `Nimbus Software`, `Applicant Count`: `3`) | Checked related Job Opening (`23/12/2026, 7:41 pm`) | **Status** automatically updated to `Closed` |
+
+- **Handler Class (`12.1` — `ApplicationTriggerHandler`):**
+  ```apex
+  public with sharing class ApplicationTriggerHandler {
+      public static void blockDuplicates(List<Application__c> incoming) {
+          Set<Id> candidateIds = new Set<Id>();
+          for (Application__c a : incoming) {
+              candidateIds.add(a.Candidate__c);
+          }
+          Set<String> taken = new Set<String>();
+          for (Application__c a : [SELECT Candidate__c, Job_Opening__c FROM Application__c
+                                   WHERE Candidate__c IN :candidateIds]) {
+              taken.add(a.Candidate__c + '|' + a.Job_Opening__c);
+          }
+          for (Application__c a : incoming) {
+              String key = a.Candidate__c + '|' + a.Job_Opening__c;
+              if (taken.contains(key)) {
+                  a.addError('This candidate has already applied for this job.');
+              }
+              taken.add(key); // also catches two copies in the same batch
+          }
+      }
+
+      public static void closeFilledJobs(List<Application__c> updated,
+                                         Map<Id, Application__c> oldMap) {
+          Set<Id> jobIds = new Set<Id>();
+          for (Application__c a : updated) {
+              if (a.Stage__c == 'Hired' && oldMap.get(a.Id).Stage__c != 'Hired') {
+                  jobIds.add(a.Job_Opening__c);
+              }
+          }
+          if (jobIds.isEmpty()) {
+              return;
+          }
+          List<Job_Opening__c> jobs = new List<Job_Opening__c>();
+          for (Id jobId : jobIds) {
+              jobs.add(new Job_Opening__c(Id = jobId, Status__c = 'Closed'));
+          }
+          update jobs;
+      }
+  }
+  ```
+
+- **Trigger (`12.2` — `ApplicationTrigger`):**
+  ```apex
+  trigger ApplicationTrigger on Application__c (before insert, after update) {
+      if (Trigger.isBefore && Trigger.isInsert) {
+          ApplicationTriggerHandler.blockDuplicates(Trigger.new);
+      }
+      if (Trigger.isAfter && Trigger.isUpdate) {
+          ApplicationTriggerHandler.closeFilledJobs(Trigger.new, Trigger.oldMap);
+      }
+  }
+  ```
+
+### Design & Troubleshooting Notes
+- **Why not a Validation Rule:** Validation rules evaluate only the single record being saved, so they cannot query sibling `Application__c` rows or detect two duplicate entries arriving in the same bulk insert. Calling `taken.add(key)` inside the `for` loop handles both existing records and same-batch duplicates in one query.
+- **Same-transaction proof:** Both `APP-0001` and `Salesforce Developer` show `Last Modified By: PRATHAM ZODAPE, 23/12/2026, 7:41 pm`, confirming the `after update` trigger closed the job immediately during the same save.
+
+### Bonus Challenge
+- **Why the trigger holds no logic itself:** Keeping one thin trigger per object that delegates to a handler class keeps code modular, reusable, easier to unit-test, and cleanly ordered as more features are added.
+- **Why `closeFilledJobs` compares with `oldMap`:** Checking `oldMap.get(a.Id).Stage__c != 'Hired'` fires the update only on the transition *into* `Hired`, avoiding unnecessary DML on subsequent edits and preventing a manually reopened job from closing again.
+
+### What I Learned
+Separating a thin trigger from a bulk-safe handler class—using composite `Set<String>` keys for duplicate checks and `oldMap` comparisons for state transitions—gives reliable cross-record enforcement without risking governor limits.
+
+### Next
+Ready for Day 13 🚀
+
+### LinkedIn Proof
+- [View Day 12 LinkedIn Post](https://lnkd.in/p/dtbfpEUG)
+
+**Day 12/30 Challenge Completed.**
