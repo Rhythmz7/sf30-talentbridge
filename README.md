@@ -701,3 +701,115 @@ Ready for Day 13 🚀
 - [View Day 12 LinkedIn Post](https://lnkd.in/p/dtbfpEUG)
 
 **Day 12/30 Challenge Completed.**
+
+---
+
+## Day 13/30 — Prove It Works: Test Classes (Unit Tests, 200-Record Bulk Test & Code Coverage)
+
+### Objective
+Write an isolated Apex test class (`ApplicationTriggerTest`) using `@TestSetup`, `Test.startTest()` / `Test.stopTest()`, and `Assert` to verify duplicate blocking, automatic job closing on hire, and a 200-record bulk insert—then confirm Developer Console code coverage against Salesforce's 75% deployment minimum and validate the test suite by intentionally breaking the handler.
+
+### What I Built
+All runs executed in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (API Version `68`) on `December 24–25, 2026`.
+
+| Test Run / Component | Status | Duration / Coverage | Details |
+| :--- | :--- | :--- | :--- |
+| **`TestRun @ 8:39:54 pm`** | `1` failure / `3` total | `0:00`, `0:00`, `0:01` | `hiringClosesTheJob` failed; `ApplicationTrigger` `75%` (`3/4`), `ApplicationTriggerHandler` `54%` (`13/24`), `Overall` `35%` |
+| **`TestRun @ 8:46:40 pm`** | `1` failure / `3` total | `0:00`, `0:00`, `0:00` | Same failure on `update app;` before switching to a fresh sObject instance |
+| **`TestRun @ 8:59:56 pm`** | **`0` failures / `3` total** | `0:00`, `0:01`, `0:00` | `blocksASecondApplicationForTheSameJob`, `handles200ApplicationsAtOnce`, and `hiringClosesTheJob` all passed |
+| **`TestRun @ 9:44:56 pm`** (Bonus break) | `1` failure / `3` total | `0:00`, `0:00`, `0:01` | Line 25 changed `'Hired'` → `'Offered'`: only `hiringClosesTheJob` failed; `ApplicationTrigger` `100%` (`4/4`), `ApplicationTriggerHandler` `79%` (`19/24`), `Overall` `51%` |
+| **`TestRun @ 9:46:05 pm`** (Bonus revert) | **`0` failures / `3` total** | `0:00`, `0:01`, `0:00` | Reverted line 25 to `'Hired'`: 3/3 passed; `ApplicationTrigger` `100%` (`4/4`), `ApplicationTriggerHandler` `95%` (`23/24`), `Overall` `60%` |
+| **`ApplicationTrigger`** | Covered (final) | **`100%` (`4/4`)** | Exceeds 75% production threshold |
+| **`ApplicationTriggerHandler`** | Covered (final) | **`95%` (`23/24`)** | Only line 30 (`return;` inside `if (jobIds.isEmpty())`) uncovered |
+| **`CandidateDuplicates`** | Not tested here | `0%` (`0/17`) | Brings org-wide `Overall` coverage shown to `60%` (`27/45`) |
+
+- **Final Test Class (`ApplicationTriggerTest.apxc` — API Version `68`):**
+  ```apex
+  @IsTest
+  private class ApplicationTriggerTest {
+      @TestSetup
+      static void makeData() {
+          Account client = new Account(Name = 'Test Client');
+          insert client;
+          Job_Opening__c job = new Job_Opening__c(
+              Name = 'Test Job',
+              Client__c = client.Id,
+              Status__c = 'Open',
+              Min_Experience__c = 1
+          );
+          insert job;
+          Candidate__c cand = new Candidate__c(
+              Name = 'Test Candidate',
+              Email__c = 'test@example.com',
+              Total_Experience__c = 2
+          );
+          insert cand;
+          insert new Application__c(Job_Opening__c = job.Id, Candidate__c = cand.Id);
+      }
+
+      @IsTest
+      static void blocksASecondApplicationForTheSameJob() {
+          Application__c first = [SELECT Job_Opening__c, Candidate__c FROM Application__c LIMIT 1];
+          Application__c again = new Application__c(
+              Job_Opening__c = first.Job_Opening__c,
+              Candidate__c = first.Candidate__c
+          );
+          Database.SaveResult result = Database.insert(again, false);
+          Assert.isFalse(result.isSuccess(), 'a duplicate must be blocked');
+          Assert.isTrue(result.getErrors()[0].getMessage().contains('already applied'));
+      }
+
+      @IsTest
+      static void hiringClosesTheJob() {
+          Application__c app = [SELECT Id, Job_Opening__c FROM Application__c LIMIT 1];
+          Test.startTest();
+          update new Application__c(Id = app.Id, Stage__c = 'Hired');
+          Test.stopTest();
+          Job_Opening__c job = [SELECT Status__c FROM Job_Opening__c WHERE Id = :app.Job_Opening__c];
+          Assert.areEqual('Closed', job.Status__c);
+      }
+
+      @IsTest
+      static void handles200ApplicationsAtOnce() {
+          Job_Opening__c job = [SELECT Id FROM Job_Opening__c LIMIT 1];
+          List<Candidate__c> people = new List<Candidate__c>();
+          for (Integer i = 0; i < 200; i++) {
+              people.add(new Candidate__c(
+                  Name = 'Bulk ' + i,
+                  Email__c = 'bulk' + i + '@example.com',
+                  Total_Experience__c = 1
+              ));
+          }
+          insert people;
+          List<Application__c> apps = new List<Application__c>();
+          for (Candidate__c c : people) {
+              apps.add(new Application__c(Job_Opening__c = job.Id, Candidate__c = c.Id));
+          }
+          Test.startTest();
+          insert apps;
+          Test.stopTest();
+          Assert.areEqual(201, [SELECT COUNT() FROM Application__c]);
+      }
+  }
+  ```
+
+### Troubleshooting Notes
+- **`hiringClosesTheJob` failure on first two runs (`8:39:54 pm`, `8:46:40 pm`):** Originally, the test queried `SELECT Id, Job_Opening__c FROM Application__c LIMIT 1`, set `app.Stage__c = 'Hired'`, and ran `update app;`. That sent the queried `Job_Opening__c` field back in the update and left `ApplicationTrigger` at `75%` (`3/4`) and `ApplicationTriggerHandler` at `54%` (`13/24`). Updating a fresh instance (`update new Application__c(Id = app.Id, Stage__c = 'Hired');`) resolved the failure and passed `TestRun @ 8:59:56 pm` cleanly.
+- **Why line 30 (`return;`) stayed red in `ApplicationTriggerHandler`:** Every `update` in the test class moved an application directly into `Hired`, so `jobIds.isEmpty()` never evaluated to `true`. Adding a non-`Hired` stage update test would cover that remaining line for `100%` (`24/24`).
+
+### Bonus Challenge
+- Temporarily changed line 25 in `ApplicationTriggerHandler.apxc` from `a.Stage__c == 'Hired'` to `a.Stage__c == 'Offered'` and ran `ApplicationTriggerTest` (`TestRun @ 9:44:56 pm`).
+- **Result:** Only **`hiringClosesTheJob`** failed (`0:00`), while `blocksASecondApplicationForTheSameJob` (`0:00`) and `handles200ApplicationsAtOnce` (`0:01`) stayed green. Because the test sets `Stage__c` to `'Hired'`, the handler exited early instead of closing the job, dropping `ApplicationTriggerHandler` coverage from **`95%` (`23/24`)** to **`79%` (`19/24`)** and org-wide `Overall` coverage from **`60%`** to **`51%`**.
+- **Revert:** Restored line 25 to `'Hired'`, saved cleanly, and ran **`TestRun @ 9:46:05 pm`** — all **3/3** tests passed again (`ApplicationTrigger`: `100%` / `4/4`, `ApplicationTriggerHandler`: `95%` / `23/24`, `Overall`: `60%`).
+
+### What I Learned
+Breaking your own handler on purpose confirms your assertions catch real bugs—and pairing `@TestSetup`, focused unit tests, and a 200-record bulk test verifies both functional behavior and line-by-line coverage.
+
+### Next
+Ready for Day 14 🚀
+
+### LinkedIn Proof
+- [View Day 13 LinkedIn Post](https://www.linkedin.com/posts/pratham-zodape_permiesintellisf30-salesforce-salesforcedeveloper-ugcPost-7542286939505422336-qATO/?utm_source=share&utm_medium=member_desktop&rcm=ACoAAFE-QV0BT_bOunYLgCMf_8jR5cP2L771ffQ)
+
+**Day 13/30 Challenge Completed.**
+
