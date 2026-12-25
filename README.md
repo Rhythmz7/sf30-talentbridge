@@ -813,3 +813,78 @@ Ready for Day 14 🚀
 
 **Day 13/30 Challenge Completed.**
 
+---
+
+## Day 14/30 — Break-Fix Lab: The Bulk Hire (Reproduce, Diagnose, Fix & Regression Test)
+
+### Objective
+Reproduce a bulk-hire governor-limit failure introduced by a teammate's non-bulkified `closeFilledJobs` edit, explain why Day 13's tests missed it, identify both problems in the broken code, restore the bulk-safe Day 12 handler, and add a 150-record bulk-hire regression test (`hiring150AtOnceClosesTheJob`).
+
+### What I Built & Verified
+All runs executed in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (`prathamz.talentbridge@sf30.dev`, API Version `68`) on `December 26, 2026`.
+
+| Step / Log Time | Operation | Status / Coverage | Details |
+| :--- | :--- | :--- | :--- |
+| **`12:14:05 AM`** (`14.2` fail) | `executeAnonymous` (`Load Test%`) | **`Too many SOQL queries: 101`** (`563.95 KB`) | `Line: 25, Column: 1` · `System.LimitException: Too many SOQL queries: 101` |
+| **`12:15:23 am`** / `12:15:28 AM` (`14.2` tests) | `ApplicationTriggerTest` (broken handler) | **`0` failures / `3` total** (`831.94 KB`) | All 3 Day 13 tests (`0:00` each) passed; `ApplicationTrigger` `100%` (`4/4`), `ApplicationTriggerHandler` `100%` (`19/19`), `CandidateDuplicates` `0%` (`0/17`), `Overall` `57%` |
+| **`12:20:11 am`** / `12:20:09 AM` (`14.3` tests) | `ApplicationTriggerTest` (fixed handler) | **`0` failures / `4` total** (`1.65 MB`) | Added `hiring150AtOnceClosesTheJob` (`0:02`); `ApplicationTrigger` `100%` (`4/4`), `ApplicationTriggerHandler` `95%` (`23/24`), `CandidateDuplicates` `0%` (`0/17`), `Overall` `60%` |
+| **`12:21:29 AM`** (`14.3` bulk hire) | `executeAnonymous` (`Load Test%`) | **`Success`** (`1.01 MB`) | `SELECT Id FROM Application__c WHERE Candidate__r.Name LIKE 'Load Test%'` returned **`Rows:600`** and succeeded cleanly |
+
+### Root Cause Analysis
+- **Two main problems in the teammate's `closeFilledJobs`:**
+  1. **SOQL inside the `for` loop (line 25):** queries `Job_Opening__c` once per hired application, hitting Salesforce's synchronous `100` SOQL query limit on a bulk hire.
+  2. **DML inside the `for` loop (line 27):** runs `update job;` once per hired application, which hits the synchronous `150` DML statement limit (`1` bulk update + `150` trigger updates = `151`).
+  *(It also removed the `oldMap.get(a.Id).Stage__c != 'Hired'` transition guard and `Set<Id>` deduplication, causing unnecessary repeat updates.)*
+- **Why Day 13's tests did not catch it:**
+  - `blocksASecondApplicationForTheSameJob` and `handles200ApplicationsAtOnce` only perform `insert` (`before insert`), so `closeFilledJobs` (`after update`) never runs in either test.
+  - `hiringClosesTheJob` updates only `1` `Application__c` record to `Hired` (`1` SOQL query + `1` DML statement), staying well below the `100` / `150` synchronous limits.
+
+### Regression Test Added (`ApplicationTriggerTest.apxc` — API Version `68`)
+```apex
+    @IsTest
+    static void hiring150AtOnceClosesTheJob() {
+        Job_Opening__c job = [SELECT Id FROM Job_Opening__c LIMIT 1];
+        List<Candidate__c> people = new List<Candidate__c>();
+        for (Integer i = 0; i < 150; i++) {
+            people.add(new Candidate__c(
+                Name = 'Hire ' + i,
+                Email__c = 'hire' + i + '@example.com',
+                Total_Experience__c = 1
+            ));
+        }
+        insert people;
+        List<Application__c> apps = new List<Application__c>();
+        for (Candidate__c c : people) {
+            apps.add(new Application__c(Job_Opening__c = job.Id, Candidate__c = c.Id));
+        }
+        insert apps;
+
+        List<Application__c> toHire = new List<Application__c>();
+        for (Application__c a : apps) {
+            toHire.add(new Application__c(Id = a.Id, Stage__c = 'Hired'));
+        }
+        Test.startTest();
+        update toHire;
+        Test.stopTest();
+
+        Job_Opening__c updatedJob = [SELECT Status__c FROM Job_Opening__c WHERE Id = :job.Id];
+        Assert.areEqual('Closed', updatedJob.Status__c);
+    }
+```
+
+### Bonus — 3-Line Incident Note (TalentBridge)
+1. **What failed:** Bulk-hiring 600 `Load Test%` applications failed at Line 25 with `System.LimitException: Too many SOQL queries: 101`, while all 3 existing Day 13 tests still passed.
+2. **Root cause:** `closeFilledJobs` executed a SOQL query and a DML `update` inside the trigger's `for` loop (and dropped the `oldMap` check and `Set<Id>` deduplication), breaking synchronous governor limits on bulk updates.
+3. **Prevention:** Restored the bulkified `Set<Id>` / single-update handler and added `hiring150AtOnceClosesTheJob` to mark 150 applications as `Hired` in a single update inside `Test.startTest()` / `Test.stopTest()`.
+
+### What I Learned
+A single-record happy-path test hides loop-based governor-limit bugs; every bulkified trigger update path needs a matching bulk regression test.
+
+### Next
+Ready for Day 15 🚀
+
+### LinkedIn Proof
+- [View Day 14 LinkedIn Post](https://lnkd.in/p/dvJ89wNQ)
+
+**Day 14/30 Challenge Completed.**
+
