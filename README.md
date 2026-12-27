@@ -941,16 +941,15 @@ public with sharing class JobSharing {
 - Neither keyword automatically enforces object CRUD or FLS.
 
 ### One Problem Hit & Fixed
-- **Apex Sharing Reasons missing in Lightning Object Manager:** switched to Salesforce Classic (`Setup > Create > Objects > Job Opening`) to create `Hiring Manager`, returned to Lightning, and queried `Job_Opening__Share` directly afterward since `Database.insert(shares, false)` won't throw a `DmlException` on partial failures.
+- **Apex Sharing Reasons missing in Lightning Object Manager:** switched to Salesforce Classic (`Setup > Create > Objects > Job Opening`) to create `Hiring Manager`, returned to Lightning, and queried `Job_Opening__Share` directly afterward since `Database.insert(shares, false)` does not throw a `DmlException` on partial failures.
 
 ### What I Learned
 Layer record security: lock down with `Private` OWD first, then grant targeted access via Apex managed sharing so custom shares survive owner changes.
 
 ### LinkedIn Proof
-- [View Day 15 LinkedIn Post](https://lnkd.in/p/dCzDtzWZ)
+- [View Day 15 LinkedIn Post](https://www.linkedin.com/posts/pratham-zodape_permiesintellisf30-salesforce-salesforcedeveloper-ugcPost-7543012439504859136-2qHl/)
 
 ### Next
 Day 16 (Coming Soon...)
 
-**Day 15/30 Challenge Completed.**
-
+**Day 15 Challenge Completed.**
