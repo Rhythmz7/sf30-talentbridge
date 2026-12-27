@@ -888,3 +888,69 @@ Ready for Day 15 🚀
 
 **Day 14/30 Challenge Completed.**
 
+---
+
+## Day 15/30: Each Client Sees Only Its Own Jobs (OWD, Apex Managed Sharing & `with sharing`)
+
+### Objective
+Keep competing clients from seeing each other's open roles by setting `Job_Opening__c` Org-Wide Defaults to `Private`, creating a custom Apex Sharing Reason, mapping each client `Account` to its `Hiring_Manager__c`, sharing jobs in Apex via `JobSharing`, and verifying restricted access by logging in as the Hiring Manager user.
+
+### What I Built & Verified
+Configured and verified in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (`prathamz.talentbridge@sf30.dev`, API Version `68`) on December 26 and 27, 2026.
+
+| Step | Configuration / Action | Verified Result |
+| :--- | :--- | :--- |
+| **`15.1` OWD** | Setup > Sharing Settings | `Job Opening`: Internal `Private`, External `Private` (hierarchy checked); `Application`: `Controlled by Parent` |
+| **`15.1` Apex Sharing Reason** | Classic > Create > Objects > `Job Opening` | Created **`Hiring Manager`** (`26/12/2026, 9:54 pm`, referenced as `Hiring_Manager__c` in Apex `RowCause`) |
+| **`15.2` Account Lookup** | `Account.Hiring_Manager__c` (Lookup > `User`) | **Nimbus Software** assigned to `Hiring Manager`; **Orbit Fintech** left blank |
+| **`15.3` Apex Class** | `JobSharing.apxc` (`with sharing`, API `68`) | Saved cleanly (lines `1` to `23`), using `Set<Id>`, `Map<Id, Account>`, `RowCause.Hiring_Manager__c`, and `Database.insert(shares, false)` |
+| **`15.3` Execute Anonymous** | `JobSharing.shareWithHiringManagers([SELECT Id, Client__c FROM Job_Opening__c]);` | `12/26/2026, 11:08:19 PM`, `v68.0`, **`Success`** (`13.65 KB` log, `Rows:7` queried) |
+| **`15.3` Share Table Check** | `SELECT ParentId, UserOrGroupId, AccessLevel, RowCause FROM Job_Opening__Share WHERE RowCause = 'Hiring_Manager__c'` | **`Total Rows: 2`**: `a00aj000045Bh37AAC` and `a00aj000045BhSvAAK` shared to `005aj00000jjWpqAAE` (`Read`) |
+| **`15.3` Login Verification** | Logged in as `Hiring Manager (hiring.manager.pratham@talentbridge.sf30)` | `Job Openings > All` shows **`2 items`**: `Java Lead` and `Salesforce Developer` |
+
+### Apex Class (`JobSharing.apxc`, API Version `68`)
+```apex
+public with sharing class JobSharing {
+    public static void shareWithHiringManagers(List<Job_Opening__c> jobs) {
+        Set<Id> clientIds = new Set<Id>();
+        for (Job_Opening__c job : jobs) {
+            clientIds.add(job.Client__c);
+        }
+        Map<Id, Account> clients = new Map<Id, Account>(
+            [SELECT Id, Hiring_Manager__c FROM Account WHERE Id IN :clientIds]);
+        List<Job_Opening__Share> shares = new List<Job_Opening__Share>();
+        for (Job_Opening__c job : jobs) {
+            Account client = clients.get(job.Client__c);
+            if (client == null || client.Hiring_Manager__c == null) {
+                continue;
+            }
+            shares.add(new Job_Opening__Share(
+                ParentId = job.Id,
+                UserOrGroupId = client.Hiring_Manager__c,
+                AccessLevel = 'Read',
+                RowCause = Schema.Job_Opening__Share.RowCause.Hiring_Manager__c));
+        }
+        Database.insert(shares, false);
+    }
+}
+```
+
+### Bonus: `with sharing` vs. `without sharing`
+- **`with sharing`:** enforces the running user's record-level sharing rules; use for user-facing controllers, LWCs, and actions.
+- **`without sharing`:** bypasses record-level sharing rules; use narrowly for system automation, rollups, or sharing managers needing cross-user access.
+- Neither keyword automatically enforces object CRUD or FLS.
+
+### One Problem Hit & Fixed
+- **Apex Sharing Reasons missing in Lightning Object Manager:** switched to Salesforce Classic (`Setup > Create > Objects > Job Opening`) to create `Hiring Manager`, returned to Lightning, and queried `Job_Opening__Share` directly afterward since `Database.insert(shares, false)` won't throw a `DmlException` on partial failures.
+
+### What I Learned
+Layer record security: lock down with `Private` OWD first, then grant targeted access via Apex managed sharing so custom shares survive owner changes.
+
+### LinkedIn Proof
+- [View Day 15 LinkedIn Post](https://lnkd.in/p/dCzDtzWZ)
+
+### Next
+Day 16 (Coming Soon...)
+
+**Day 15/30 Challenge Completed.**
+
