@@ -953,3 +953,83 @@ Layer record security: lock down with `Private` OWD first, then grant targeted a
 Day 16 (Coming Soon...)
 
 **Day 15 Challenge Completed.**
+
+---
+
+## Day 16/30: When Things Go Wrong (Custom Exceptions & Error Logging)
+
+### Objective
+Replace raw red technical errors with readable feedback and persistent diagnostics by creating a custom `Error_Log__c` object, implementing `ApplicationException`, `Logger` (`without sharing`), and `StageService` (`with sharing`), and testing two controlled failure paths.
+
+### What I Built & Verified
+Configured and verified in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (`prathamz.talentbridge@sf30.dev`, API Version `68`) on December 28, 2026.
+
+| Step | Configuration / Action | Verified Result |
+| :--- | :--- | :--- |
+| **`16.1` Custom Object** | `Error_Log__c` + `Error Logs` tab | Auto Number `LOG-{00000}` (Starting Number `1`); fields: `Source__c` (`Text(100)`), `Severity__c` (`Picklist`: `ERROR`, `WARN`, `INFO`), `Message__c` (`Long Text Area(32768)`) |
+| **`16.2` Apex Classes** | Saved in order (`API v68`): `ApplicationException` -> `Logger` -> `StageService` | `ApplicationException.apxc` (1 line), `Logger.apxc` (8 lines, `without sharing`), `StageService.apxc` (21 lines, `with sharing`, returns `apps.size()` on success or `0` on `DmlException`); zero Problems |
+| **`16.3` Test 1 (Wrong Stage)** | Execute Anonymous with `'Interviewing'` (`12/28/2026, 8:51:40 PM`) | `20:51:40:038` Debug Only: `Caught ApplicationException: Unknown stage: Interviewing` |
+| **`16.3` Test 2 (Failed Save)** | Execute Anonymous on deleted Load Test record `a02aj00000noGADAA2` (`12/28/2026, 9:05:04 PM`) | `21:05:04:158` Debug Only: `moveAll returned: 0` |
+| **`16.3` Error Log Record** | `Error Logs` tab (`LOG-00001`, `28/12/2026, 9:05 pm`) | `Source`: `StageService.moveAll`, `Severity`: `ERROR`, `Message`: `System.DmlException: Update failed. First exception on row 0 with id a02aj00000noGADAA2; first error: ENTITY_IS_DELETED, entity is deleted: []` (`Class.StageService.moveAll: line 14, column 1`) |
+
+### Apex Classes (API Version `68`, creation order)
+
+**1. `ApplicationException.apxc`**
+```apex
+public class ApplicationException extends Exception {}
+```
+
+**2. `Logger.apxc`**
+```apex
+public without sharing class Logger {
+    public static void error(String source, Exception e) {
+        insert new Error_Log__c(
+            Source__c = source,
+            Severity__c = 'ERROR',
+            Message__c = e.getTypeName() + ': ' + e.getMessage() + '\n' + e.getStackTraceString());
+    }
+}
+```
+
+**3. `StageService.apxc`**
+```apex
+public with sharing class StageService {
+    public static final Set<String> STAGES = new Set<String>{
+        'Applied', 'Screening', 'Interview', 'Offered', 'Hired', 'Rejected'};
+
+    public static Integer moveAll(Set<Id> applicationIds, String stage) {
+        if (!STAGES.contains(stage)) {
+            throw new ApplicationException('Unknown stage: ' + stage);
+        }
+        List<Application__c> apps = new List<Application__c>();
+        for (Id appId : applicationIds) {
+            apps.add(new Application__c(Id = appId, Stage__c = stage));
+        }
+        try {
+            update apps;
+            return apps.size();
+        } catch (DmlException e) {
+            Logger.error('StageService.moveAll', e);
+            return 0;
+        }
+    }
+}
+```
+
+### One Problem Hit & Fixed
+- All 3 classes saved cleanly on the first run; the real trap is transaction rollback: rethrowing an exception after `Logger.error(...)` rolls back the entire transaction and wipes out `Error_Log__c` too. Catching `DmlException` inside `StageService.moveAll` and returning `0` kept `LOG-00001` committed instead of failing with an unhandled exception.
+
+### Bonus: `without sharing` & Log Survival
+- `Logger` is declared `without sharing` so error logs can be inserted regardless of which user triggers the failure.
+- `LOG-00001` survives because `StageService.moveAll` catches the `DmlException` and returns `0`, letting the transaction commit rather than rolling back.
+
+### What I Learned
+Catch only what you can handle, log full details for developers, show users a clear message, and never swallow errors silently.
+
+### LinkedIn Proof
+- [View Day 16 LinkedIn Post](https://lnkd.in/p/dAkhknux)
+
+### Next
+Day 17 (Coming Soon...)
+
+**Day 16 Challenge Completed.**
