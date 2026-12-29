@@ -1033,3 +1033,102 @@ Catch only what you can handle, log full details for developers, show users a cl
 Day 17 (Coming Soon...)
 
 **Day 16 Challenge Completed.**
+
+---
+
+## Day 17/30: Settings the Client Can Change (Custom Metadata Types)
+
+### Objective
+Eliminate hard-coded recruiting limits so admins can adjust active application caps without developer edits by creating `Recruiting_Setting__mdt`, building a cached `RecruitingSettings` reader with safe defaults, and enforcing the rule inside `ApplicationTrigger`.
+
+### What I Built & Verified
+Configured and verified in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (`prathamz.talentbridge@sf30.dev`, API Version `68`) on December 29, 2026.
+
+| Step | Configuration / Action | Verified Result |
+| :--- | :--- | :--- |
+| **`17.1` Custom Metadata Type** | `Recruiting Setting` (`Recruiting_Setting__mdt`), `Visibility: Public` | Created `29/12/2026, 10:56 pm`; `Record Size: 177`; custom fields `Max_Active_Applications__c` (`Number(18, 0)`, `Upgradable`) and `Stale_After_Days__c` (`Number(18, 0)`, `Upgradable`) |
+| **`17.1` Default Record** | `Label: Default`, `Recruiting Setting Name: Default` | Created `29/12/2026, 11:01 pm` with `Max Active Applications = 1`, `Stale After Days = 14` |
+| **`17.2` Reader Class** | `RecruitingSettings.apxc` (`with sharing`, API `v68`, 14 lines) | `@TestVisible` static cache, `Recruiting_Setting__mdt.getInstance('Default')`, fallback defaults `(3, 14)`; zero Problems |
+| **`17.3` Trigger Logic** | `ApplicationTriggerHandler.apxc` + `ApplicationTrigger.apxt` (API `v68`) | Added `limitActiveApplications` (lines `38-58`, class ends line `59`) using `AggregateResult` (`Stage__c NOT IN ('Hired', 'Rejected')`) and invoked it on line `4` after `blockDuplicates`; zero Problems |
+| **`17.3` Test Job Opening** | `Admin Consultant` (`Orbit Fintech`, `Open`) | Created `29/12/2026, 11:08 pm` (`Applicant Count: 0`) |
+| **`17.3` Test 1 (Limit `1`)** | New Application: `Arjun Reddy` on `Admin Consultant` (`Applied`) | Blocked with `This candidate already has 1 active applications (limit 1).` (`Applications (0)`) |
+| **`17.3` Metadata Update** | Edited `Default` record in Setup (`29/12/2026, 11:10 pm`) | Changed `Max Active Applications` from `1` to `2` (`Stale After Days = 14`, no code changed) |
+| **`17.3` Test 2 (Limit `2`)** | Retried Application save on `Admin Consultant` | Allowed cleanly; `Related` tab updated to `Applications (1)` with `APP-0606` |
+
+### Apex Code (API Version `68`)
+
+**`RecruitingSettings.apxc`**
+```apex
+public with sharing class RecruitingSettings {
+    @TestVisible private static Recruiting_Setting__mdt cached;
+
+    public static Recruiting_Setting__mdt current() {
+        if (cached == null) {
+            cached = Recruiting_Setting__mdt.getInstance('Default');
+        }
+        if (cached == null) {   // record missing: fall back to safe defaults
+            cached = new Recruiting_Setting__mdt(
+                Max_Active_Applications__c = 3, Stale_After_Days__c = 14);
+        }
+        return cached;
+    }
+}
+```
+
+**`ApplicationTriggerHandler.apxc` (added method)**
+```apex
+    public static void limitActiveApplications(List<Application__c> incoming) {
+        Integer maxActive = RecruitingSettings.current().Max_Active_Applications__c.intValue();
+        Set<Id> candidateIds = new Set<Id>();
+        for (Application__c a : incoming) {
+            candidateIds.add(a.Candidate__c);
+        }
+        Map<Id, Integer> active = new Map<Id, Integer>();
+        for (AggregateResult row : [SELECT Candidate__c c, COUNT(Id) n FROM Application__c
+                                    WHERE Candidate__c IN :candidateIds
+                                    AND Stage__c NOT IN ('Hired', 'Rejected')
+                                    GROUP BY Candidate__c]) {
+            active.put((Id) row.get('c'), (Integer) row.get('n'));
+        }
+        for (Application__c a : incoming) {
+            Integer count = active.containsKey(a.Candidate__c) ? active.get(a.Candidate__c) : 0;
+            if (count >= maxActive) {
+                a.addError('This candidate already has ' + count
+                    + ' active applications (limit ' + maxActive + ').');
+            }
+            active.put(a.Candidate__c, count + 1);
+        }
+    }
+```
+
+**`ApplicationTrigger.apxt`**
+```apex
+trigger ApplicationTrigger on Application__c (before insert, after update) {
+    if (Trigger.isBefore && Trigger.isInsert) {
+        ApplicationTriggerHandler.blockDuplicates(Trigger.new);
+        ApplicationTriggerHandler.limitActiveApplications(Trigger.new);
+
+    }
+    if (Trigger.isAfter && Trigger.isUpdate) {
+        ApplicationTriggerHandler.closeFilledJobs(Trigger.new, Trigger.oldMap);
+    }
+}
+```
+
+### One Problem & Fix
+- Everything compiled and worked on the first run; the main edge cases are configuration pitfalls: the record API name must match `'Default'` exactly (otherwise `getInstance('Default')` returns `null` and silently falls back to `3`), and leaving `Max_Active_Applications__c` blank on an existing record would throw a null pointer on `.intValue()`. Keeping `Default` exact and populated avoided both.
+
+### Bonus: Why `Default` Custom Metadata?
+- Unlike a hard-coded constant in Apex, admins update `Default` directly in Setup without editing code, running tests, or redeploying.
+- Unlike Custom Setting data rows (which are treated as data and do not deploy with metadata packages), Custom Metadata records deploy as metadata across orgs (sandbox/test org to production) and are visible in Apex tests without `SeeAllData=true`.
+
+### What I Learned
+To avoid hard-coding business rules, store configurable limits in Custom Metadata paired with safe fallback defaults in case a record is missing.
+
+### LinkedIn Proof
+- [View Day 17 LinkedIn Post](https://lnkd.in/p/daBqc-zY)
+
+### Next
+Day 18 (Coming Soon...)
+
+**Day 17 Challenge Completed.**
