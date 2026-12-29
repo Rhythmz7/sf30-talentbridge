@@ -1132,3 +1132,108 @@ To avoid hard-coding business rules, store configurable limits in Custom Metadat
 Day 18 (Coming Soon...)
 
 **Day 17 Challenge Completed.**
+
+---
+
+## Day 18/30: Work in the Background (Queueable Apex)
+
+### Objective
+Calculate candidate profile scores asynchronously without blocking recruiter saves by adding `Profile_Score__c`, building `CandidateScoringJob` (`Queueable`), verifying a manual enqueue via `Apex Jobs`, and wiring `CandidateTrigger` (`after insert`) for automatic background scoring.
+
+### What I Built & Verified
+Configured and verified in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (`prathamz.talentbridge@sf30.dev`, API Version `68`) on December 30, 2026.
+
+| Step | Configuration / Action | Verified Result |
+| :--- | :--- | :--- |
+| **`18.1` Score Field** | `Profile Score` (`Profile_Score__c`) on `Candidate__c` | `Number(3, 0)` (25 pts each: Email, Phone, `Total_Experience__c > 0`, >= 1 `Application__c`) |
+| **`18.1` Queueable Class** | `CandidateScoringJob.apxc` (`with sharing`, `API v68`) | `implements Queueable`; queries candidate fields + `Applications__r LIMIT 1`, sets `Profile_Score__c`, calls `update people;`; zero Problems |
+| **`18.2` Manual Enqueue** | Execute Anonymous (`12/30/2026, 12:04:05 AM`) | `00:04:05:085` Debug Only: `Queued job 707aj00001e0AFx` |
+| **`18.2` Apex Jobs Check** | `Setup > Apex Jobs` (`30/12/2026, 12:04 am`) | Job Type: `Queueable`, Status: `Completed`, Failures: `0`, Submitted By: `ZODAPE, PRATHAM`, Job ID: `707aj00001e0AFx` (`1` / `250,000` async ops, `0%`) |
+| **`18.3` Trigger** | `CandidateTrigger.apxt` (`after insert` on `Candidate__c`) | Enqueues `new CandidateScoringJob(Trigger.newMap.keySet())` |
+| **`18.3` Auto-Score Test** | New Candidate `Rz` (`30/12/2026, 12:09 am`) | `Email`: `rz@example.com`, `Phone`: `9874563215`, `Total Experience`: blank -> `Profile Score = 50` after refresh |
+| **`Bonus` Test Class** | `CandidateScoringJobTest.apxc` (`@IsTest`, `API v68`, `TestRun @ 12:13:03 am`) | `scoresCandidateInBackground` passed `1/1` (`0:00`, `0` failures), asserting `75`; coverage: `CandidateScoringJob` `94%` (`16/17`), `CandidateTrigger` `100%` (`1/1`), `Overall` `13%` |
+
+### Apex Code (API Version `68`)
+
+**`CandidateScoringJob.apxc`**
+```apex
+public with sharing class CandidateScoringJob implements Queueable {
+    private final Set<Id> candidateIds;
+
+    public CandidateScoringJob(Set<Id> candidateIds) {
+        this.candidateIds = candidateIds;
+    }
+
+    public void execute(QueueableContext context) {
+        List<Candidate__c> people = [SELECT Id, Email__c, Phone__c, Total_Experience__c,
+                                     (SELECT Id FROM Applications__r LIMIT 1)
+                                     FROM Candidate__c WHERE Id IN :candidateIds];
+        for (Candidate__c c : people) {
+            Integer score = 0;
+            if (String.isNotBlank(c.Email__c)) {
+                score += 25;
+            }
+            if (String.isNotBlank(c.Phone__c)) {
+                score += 25;
+            }
+            if (c.Total_Experience__c != null && c.Total_Experience__c > 0) {
+                score += 25;
+            }
+            if (!c.Applications__r.isEmpty()) {
+                score += 25;
+            }
+            c.Profile_Score__c = score;
+        }
+        update people;
+    }
+}
+```
+
+**`CandidateTrigger.apxt`**
+```apex
+trigger CandidateTrigger on Candidate__c (after insert) {
+    System.enqueueJob(new CandidateScoringJob(Trigger.newMap.keySet()));
+}
+```
+
+**`CandidateScoringJobTest.apxc` (Bonus)**
+```apex
+@IsTest
+private class CandidateScoringJobTest {
+    @IsTest
+    static void scoresCandidateInBackground() {
+        Candidate__c c = new Candidate__c(
+            Name = 'Queueable Test',
+            Email__c = 'queueable@test.com',
+            Phone__c = '9999999999',
+            Total_Experience__c = 2
+        );
+        insert c;
+
+        Test.startTest();
+        System.enqueueJob(new CandidateScoringJob(new Set<Id>{ c.Id }));
+        Test.stopTest();
+
+        Candidate__c result = [SELECT Profile_Score__c FROM Candidate__c WHERE Id = :c.Id];
+        Assert.areEqual(75, result.Profile_Score__c.intValue());
+    }
+}
+```
+
+### One Problem & Fix
+- Everything compiled and executed cleanly on the first run; the key design trap is recursion. Because `CandidateScoringJob.execute()` runs `update people;`, putting `CandidateTrigger` on `after update` would cause the job's own save to re-fire the trigger and chain duplicate jobs repeatedly. Keeping the trigger strictly on `after insert` prevents that loop.
+
+### Bonus: `after insert` vs. `after update`
+- `CandidateTrigger` runs only on `after insert` because `CandidateScoringJob` updates `Candidate__c` to write `Profile_Score__c`; firing on `after update` would trigger an unwanted async recursion loop.
+- `CandidateScoringJobTest` wraps `System.enqueueJob(...)` between `Test.startTest()` and `Test.stopTest()` so asynchronous execution finishes before `Assert.areEqual(75, ...)` checks the saved score.
+
+### What I Learned
+Move scoring and future external callouts into Queueable Apex so recruiter saves stay fast while background work finishes reliably.
+
+### LinkedIn Proof
+- [View Day 18 LinkedIn Post](https://lnkd.in/p/d9eskidj)
+
+### Next
+Day 19 (Coming Soon...)
+
+**Day 18 Challenge Completed.**
