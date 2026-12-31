@@ -1319,3 +1319,117 @@ Use Batch Apex for high-volume or recurring processing (up to 50 million records
 Day 20 (Coming Soon...)
 
 **Day 19 Challenge Completed.**
+
+---
+
+## Day 20/30: Talking to Other Systems (HTTP Callouts, JSON & Mock Tests)
+
+### Objective
+Look up a candidate's city and state from India Post's public PIN code API via HTTP GET callout, parse the untyped JSON response, update a `Candidate__c` record, and test both success and failure branches offline with `HttpCalloutMock`.
+
+### What I Built & Verified
+Configured and verified in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (`prathamz.talentbridge@sf30.dev`, API Version `68`) on December 31, 2026.
+
+| Step | Configuration / Action | Verified Result |
+| :--- | :--- | :--- |
+| **`20.1` Candidate Fields** | `PIN Code`, `City`, `State` on `Candidate__c` | `PIN_Code__c` (`Text(6)`), `City__c` (`Text(80)`), `State__c` (`Text(80)`) added (`11 Items`, `Developer Edition`) |
+| **`20.1` Remote Site Setting** | `Setup > Security > Remote Site Settings` | `PostalPinCode`, URL `https://api.postalpincode.in`, `Active` checked (`31/12/2026, 2:45 pm`) |
+| **`20.2` Callout Service** | `PinCodeService.apxc` (`with sharing`, `API v68`) | `GET` callout (`10000` ms timeout), `EncodingUtil.urlEncode`, `JSON.deserializeUntyped`, custom `PinCodeException`; zero Problems |
+| **`20.2` Live Debug Lookup** | Execute Anonymous (`500081`) before DML | `Log @12/31/2026, 2:49:08 PM` (`Debug Only`): `{city=Hyderabad, state=Telangana}` |
+| **`20.2` Record Update** | Updated Candidate `Arjun Reddy` (`arjun.reddy@example.com`) | `PIN Code = 500081`, `City = Hyderabad`, `State = Telangana` (`Last Modified: 31/12/2026, 2:49 pm`) |
+| **`20.3` + `Bonus` Mock Tests** | `PinCodeServiceTest.apxc` (`HttpCalloutMock`, `API v68`) | `TestRun @ 2:53:48 pm`: `returnsCityAndState` and `throwsForUnknownPin` passed (`2/2`, `0` failures); `PinCodeService` coverage `94%` (`17/18` lines) |
+
+*(The single uncovered line in `PinCodeService` is likely the non-200 HTTP status exception branch.)*
+
+### Apex Code (API Version `68`)
+
+**`PinCodeService.apxc`**
+```apex
+public with sharing class PinCodeService {
+    public class PinCodeException extends Exception {}
+
+    public static Map<String, String> lookup(String pinCode) {
+        HttpRequest req = new HttpRequest();
+        req.setEndpoint('[https://api.postalpincode.in/pincode/](https://api.postalpincode.in/pincode/)'
+            + EncodingUtil.urlEncode(pinCode, 'UTF-8'));
+        req.setMethod('GET');
+        req.setTimeout(10000);
+        HttpResponse res = new Http().send(req);
+        if (res.getStatusCode() != 200) {
+            throw new PinCodeException('PIN service returned ' + res.getStatusCode());
+        }
+        List<Object> body = (List<Object>) JSON.deserializeUntyped(res.getBody());
+        Map<String, Object> first = (Map<String, Object>) body[0];
+        List<Object> offices = (List<Object>) first.get('PostOffice');
+        if (offices == null || offices.isEmpty()) {
+            throw new PinCodeException('Unknown PIN code: ' + pinCode);
+        }
+        Map<String, Object> office = (Map<String, Object>) offices[0];
+        return new Map<String, String>{
+            'city' => (String) office.get('District'),
+            'state' => (String) office.get('State')
+        };
+    }
+}
+```
+
+**`PinCodeServiceTest.apxc`**
+```apex
+@IsTest
+private class PinCodeServiceTest {
+    private class Mock implements HttpCalloutMock {
+        public HttpResponse respond(HttpRequest req) {
+            HttpResponse res = new HttpResponse();
+            res.setStatusCode(200);
+            res.setBody('[{"Status":"Success","PostOffice":'
+                + '[{"District":"Hyderabad","State":"Telangana"}]}]');
+            return res;
+        }
+    }
+
+    private class UnknownPinMock implements HttpCalloutMock {
+        public HttpResponse respond(HttpRequest req) {
+            HttpResponse res = new HttpResponse();
+            res.setStatusCode(200);
+            res.setBody('[{"Status":"Error","Message":"No records found","PostOffice":null}]');
+            return res;
+        }
+    }
+
+    @IsTest
+    static void returnsCityAndState() {
+        Test.setMock(HttpCalloutMock.class, new Mock());
+        Map<String, String> place = PinCodeService.lookup('500081');
+        Assert.areEqual('Hyderabad', place.get('city'));
+        Assert.areEqual('Telangana', place.get('state'));
+    }
+
+    @IsTest
+    static void throwsForUnknownPin() {
+        Test.setMock(HttpCalloutMock.class, new UnknownPinMock());
+        try {
+            PinCodeService.lookup('000000');
+            Assert.fail('Expected PinCodeException to be thrown');
+        } catch (PinCodeService.PinCodeException e) {
+            Assert.isTrue(e.getMessage().contains('Unknown PIN code'));
+        }
+    }
+}
+```
+
+### One Problem & Fix
+- Salesforce forbids HTTP callouts after uncommitted DML in the same transaction, and Apex tests cannot call real external endpoints. Ran `PinCodeService.lookup('500081')` before updating `Arjun Reddy`, and used `HttpCalloutMock` to verify both success and `PostOffice:null` failure branches offline.
+
+### Bonus: Named Credentials vs. Remote Site Settings
+- Named Credentials (paired with External Credentials) encrypt keys/passwords outside Apex, auto-handle auth headers and OAuth token refresh, use `callout:Name` across environments, and replace separate Remote Site Settings.
+
+### What I Learned
+Use `HttpCalloutMock` to test integrations offline across one success case and failure branches (`94%` / `17/18` lines covered on `PinCodeService`).
+
+### LinkedIn Proof
+- [View Day 20 LinkedIn Post](https://lnkd.in/p/dpj-aU76)
+
+### Next
+Day 21 (Coming Soon...)
+
+**Day 20 Challenge Completed.**
