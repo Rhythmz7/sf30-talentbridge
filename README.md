@@ -1237,3 +1237,85 @@ Move scoring and future external callouts into Queueable Apex so recruiter saves
 Day 19 (Coming Soon...)
 
 **Day 18 Challenge Completed.**
+
+---
+
+## Day 19/30: The Night Shift (Batch & Scheduled Apex)
+
+### Objective
+Automatically flag untouched active applications every night by adding `Is_Stale__c`, building `StaleApplicationBatch` (`Database.Batchable<SObject>` + `Schedulable`) powered by `RecruitingSettings`, verifying an immediate batch run, and scheduling it for 2:00 AM daily.
+
+### What I Built & Verified
+Configured and verified in `orgfarm-7daa66e733-dev-ed.develop.my.salesforce.com` (`prathamz.talentbridge@sf30.dev`, API Version `68`) on December 30, 2026.
+
+| Step | Configuration / Action | Verified Result |
+| :--- | :--- | :--- |
+| **`19.1` Stale Flag** | `Is Stale` (`Is_Stale__c`) on `Application__c` | `Checkbox` added to Object Manager and page layout (`Developer Edition`) |
+| **`19.2` Batch & Schedule Class** | `StaleApplicationBatch.apxc` (`with sharing`, `API v68`) | Implements `Database.Batchable<SObject>, Schedulable`; reads `Stale_After_Days__c` from `RecruitingSettings.current()`; zero Problems |
+| **`19.3` Manual Batch Run** | `Stale After Days = 0`, ran `Database.executeBatch(..., 200)` | `Apex Jobs` (`30/12/2026, 9:58 pm`): `Batch Apex`, `Completed`, `1/1` batches, `0` failures, Job ID `707aj00001eHZxx` (`0%` async ops banner) |
+| **`19.3` Record Verification** | Opened `APP-0606` (`Admin Consultant`, `Arjun Reddy`, `Applied`) | `Is Stale` checked; `Last Modified By: PRATHAM ZODAPE, 30/12/2026, 9:58 pm` |
+| **`19.3` Metadata Restore** | `Recruiting Setting` > `Default` (`30/12/2026, 10:01 pm`) | `Max Active Applications = 2`, `Stale After Days = 14` restored |
+| **`19.3` Nightly Schedule** | `System.schedule('Nightly stale check', '0 0 2 * * ?', new StaleApplicationBatch());` | `Scheduled Jobs`: `Nightly stale check`, Submitted `30/12/2026, 10:01 pm`, Next Scheduled Run `31/12/2026, 2:00 am`, Cron Trigger ID `08eaj00001KfRQ4` |
+| **`Bonus` Weekday Cron Check** | `System.schedule('Weekday 7 AM test', '0 0 7 ? * MON-FRI', new StaleApplicationBatch());` | `Scheduled Jobs` (`2%` / `100` during check): `Weekday 7 AM test`, Submitted `30/12/2026, 10:08 pm`, Next Scheduled Run `31/12/2026, 7:00 am` (Thu), Cron Trigger ID `08eaj00001KeZuS` |
+| **`19.3` Cleanup Check** | Deleted `Weekday 7 AM test` from `Scheduled Jobs` | `1%` (`1` of `100` scheduled Apex jobs); only `Nightly stale check` (`08eaj00001KfRQ4`) remained active |
+
+### Apex Code (API Version `68`)
+
+**`StaleApplicationBatch.apxc`**
+```apex
+public with sharing class StaleApplicationBatch
+        implements Database.Batchable<SObject>, Schedulable {
+
+    public Database.QueryLocator start(Database.BatchableContext context) {
+        Integer days = RecruitingSettings.current().Stale_After_Days__c.intValue();
+        Datetime cutoff = Datetime.now().addDays(-days);
+        return Database.getQueryLocator([
+            SELECT Id FROM Application__c
+            WHERE Stage__c NOT IN ('Hired', 'Rejected')
+            AND Is_Stale__c = false AND LastModifiedDate <= :cutoff]);
+    }
+
+    public void execute(Database.BatchableContext context, List<Application__c> scope) {
+        for (Application__c a : scope) {
+            a.Is_Stale__c = true;
+        }
+        update scope;
+    }
+
+    public void finish(Database.BatchableContext context) {
+        System.debug('Stale application check finished');
+    }
+
+    public void execute(SchedulableContext context) {
+        Database.executeBatch(new StaleApplicationBatch(), 200);
+    }
+}
+```
+
+**Execute Anonymous (Test & Schedule)**
+```apex
+// Run immediately (with Stale After Days temporarily set to 0)
+Database.executeBatch(new StaleApplicationBatch(), 200);
+
+// Schedule nightly at 2:00 AM (after resetting Stale After Days back to 14)
+System.schedule('Nightly stale check', '0 0 2 * * ?', new StaleApplicationBatch());
+```
+
+### One Problem & Fix
+- Salesforce cron expressions tripped me up initially: you cannot set both Day of Month (slot 4) and Day of Week (slot 6) together. Using `?` as the "ignore" placeholder in the unused slot clarified both schedules, along with restoring `Stale After Days` back to `14` after testing with `0` and removing the temporary weekday test job.
+
+### Bonus: Cron Expression Breakdown
+- `0 0 2 * * ?`:
+  - `0` seconds, `0` minutes, `2` AM (hour), `*` every day of month, `*` every month, `?` ignore day of week.
+- Every weekday at 7:00 AM: `0 0 7 ? * MON-FRI` (`?` replaces `*` in Day of Month because `MON-FRI` is specified in Day of Week). Verified live in `Scheduled Jobs` (`08eaj00001KeZuS`, Next Scheduled Run `31/12/2026, 7:00 am`) before deleting the test job.
+
+### What I Learned
+Use Batch Apex for high-volume or recurring processing (up to 50 million records, 200 per batch by default) and pair it with Schedulable Apex for automated nightly runs.
+
+### LinkedIn Proof
+- [View Day 19 LinkedIn Post](https://lnkd.in/p/d73kQSYM)
+
+### Next
+Day 20 (Coming Soon...)
+
+**Day 19 Challenge Completed.**
